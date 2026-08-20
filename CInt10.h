@@ -15,11 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * For technical support : 
- *     <rdc_xorg@rdc.com.tw>
+ *     <jason.lin@rdc.com.tw>
  */
 
-
-
+/* CBios Compile Flag */
 
 #define     CBIOS_DEBUG             0
 
@@ -29,14 +28,14 @@
     #define CPRINTK(fmt, args...)
 #endif
 
-
+/* VBE return status */
 #define VBEFunctionCallSuccessful   0x004F
 #define VBEFunctionCallFail         0x014F
 #define VBEFunctionCallNotSupported 0x024F
 #define VBEFunctionCallInvalid      0x034F
 
 
-
+/* Function argument */
 #define VBESetMode                  0x4F02 
 #define VBESetGetScanLineLength     0x4F06
 #define VBESetGetDACPaletteFormat   0x4F08
@@ -84,20 +83,20 @@
 #define SetVideoPOST                0xF100
 #define CINT10DataInit              0xF101
 
-
-#define DISABLE              0x0001             
-#define NHS                  0x0002             
+/* definitions only for RRATE_TABLE.Attribute */
+#define DISABLE              0x0001             // mode disable
+#define NHS                  0x0002             // 1= negative H sync
 #define PHS                  0
-#define NVS                  0x0004             
+#define NVS                  0x0004             // 1= negative V sync
 #define PVS                  0
-#define HB                   0x0008             
-#define VB                   0x0010             
-#define RBK                  0x0020             
-#define ROT                  0x0040             
-#define EN_DIT               0x0080             
-#define MSB                  0x0100             
-#define _2_CH                0x0200             
-#define SW_PS                0x0400             
+#define HB                   0x0008             // 1= 1-character-wide H border
+#define VB                   0x0010             // 1= 8-line-wide V border
+#define RBK                  0x0020             // 1= Reduced Blanking
+#define ROT                  0x0040             // rotation output format
+#define EN_DIT               0x0080             // enable dither for 18-bit panel
+#define MSB                  0x0100             // MSB panel
+#define _2_CH                0x0200             // 2 channel panel
+#define SW_PS                0x0400             // SW power sequence
 
 
 #define BIOS_ROM_SIZE           32*1024
@@ -158,13 +157,17 @@ typedef struct _CBIOS_ARGUMENTS {
 
 typedef struct _CBIOS_Extension {
 
-    
+    /* Cbios argument */
     CBIOS_ARGUMENTS CBiosArguments;
 
-    
+    /* Extension value */
     unsigned long   VideoVirtualAddress;
     unsigned short  IOAddress;
-}CBIOS_Extension;
+
+    /* Record real screen timing size */
+    unsigned short  wScrTimingWidth;
+    unsigned short  wScrTimingHeight;
+} CBIOS_Extension;
 
 extern CI_STATUS CInt10(CBIOS_Extension *pCBIOSExtension);
 

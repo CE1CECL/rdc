@@ -15,11 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * For technical support : 
- *     <rdc_xorg@rdc.com.tw>
+ *     <jason.lin@rdc.com.tw>
  */
 
-
-
+/* internal functions prototype */
 void SetVBERerurnStatus(USHORT VBEReturnStatus, CBIOS_ARGUMENTS *pCBiosArguments);
 
 void SetTimingRegs(UCHAR ucDisplayPath, MODE_INFO *pModeInfo, RRATE_TABLE *pRRateTable);
@@ -36,7 +35,6 @@ void SetVBlankingEnd(UCHAR DisplayPath, USHORT Value);
 void SetVSyncStart(UCHAR DisplayPath, USHORT Value);
 void SetVSyncEnd(UCHAR DisplayPath, USHORT Value);
 void SetPixelClock(UCHAR DisplayPath, ULONG Clock);
-void SetHSource(UCHAR bDisplayPath, USHORT wValue);
 PLL_Info ClockToPLLF4002A(ULONG Clock);
 PLL_Info ClockToPLLF9003A(ULONG Clock);
 void SetF4002APLLReg(UCHAR DisplayPath, PLL_Info PLLInfo, UCHAR bPLLDiv);
@@ -51,17 +49,21 @@ void ConfigDigitalPort(UCHAR bDisplayPath);
 void LoadTiming(UCHAR DisplayPath, USHORT ModeNum);
 void LoadVESATiming(UCHAR bDisplayPath, USHORT wModeNum);
 void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum);
-void SetScalingFactor(UCHAR bDisplayPath, MODE_INFO *pUserModeInfo, MODE_INFO *pPanelModeInfo);
-void SetHorScalingFactor(UCHAR bDisplayPath, USHORT wValue);
-void SetVerScalingFactor(UCHAR bDisplayPath, USHORT wValue);
+void LoadHDMITiming(UCHAR bDisplayPath, USHORT wModeNum);
+void UnLockTiming(UCHAR DisplayPath);
+void LockTiming(UCHAR DisplayPath);
+void SetDisplay1UpScalingFactor(MODE_INFO *pModeInfo, MODE_INFO *pPanelInfo);
+void SetDisplay2UpScalingFactor(MODE_INFO *pModeInfo, MODE_INFO *pPanelInfo);
+void SetTimingCentering(UCHAR DisplayPath, MODE_INFO *pModeInfo, RRATE_TABLE *pRRateTable);
+
 CI_STATUS isLCDFitMode(UCHAR bDeviceIndex, USHORT wModeNum);
 CI_STATUS GetModePointerFromVESATable(USHORT wModeNum, UCHAR bRRIndex, MODE_INFO **ppModeInfo, RRATE_TABLE **ppRRateTable);
-CI_STATUS GetModePointerFromLCDTable(UCHAR bDeviceIndex, MODE_INFO **ppModeInfo, PANEL_TABLE **ppPanelTable);
 CI_STATUS Get_MODE_INFO(USHORT wModeNum, MODE_INFO **ppModeInfo);
-CI_STATUS Get_MODE_INFO_From_LCD_Table(UCHAR bDeviceIndex, MODE_INFO **ppModeInfo);
+CI_STATUS Get_MODE_INFO_From_LCD_Table(USHORT bDewModeNum, MODE_INFO **ppModeInfo);
+CI_STATUS Get_MODE_INFO_From_HDMI_Table(USHORT wModeNum, MODE_INFO **ppModeInfo);
 CI_STATUS Get_MODE_INFO_From_VESA_Table(USHORT wModeNum, MODE_INFO **ppModeInfo);
 CI_STATUS GetModeColorDepth(USHORT wModeNum, MODE_INFO *pModeInfo, UCHAR *pbColorDepth);
-
+ULONG Get_LCD_Panel_Size(void);
 CI_STATUS GetModePitch(USHORT ModeNum, USHORT *pPitch);
 USHORT ReadRegFromHW(REG_OP *pRegOp);
 void WriteRegToHW(REG_OP *pRegOp, USHORT value);
@@ -73,8 +75,17 @@ void Display1TurnOnTX(void);
 void Display1TurnOffTX(void);
 void Display2TurnOnTX(void);
 void Display2TurnOffTX(void);
-void TurnOnDigitalPort(UCHAR bDeviceIndex);
+void TurnOnDigitalPort(UCHAR DisplayPath);
 void TurnOffDigitalPort(UCHAR bDeviceIndex);
+void TurnOffTxEncReg(UCHAR DisplayPath, UCHAR bDigitalDevice);
+void DisableTMDSReg(void);
+void DisableSWPSByPass(void);
+void ResetLVDSChannelOutPut(void);
+void DisableLCDDither(void);
+void EnableSWPSByPass(void);
+
+void HandleShareConnector(UCHAR *pDeviceIndex);
+
 UCHAR GetPortConnectPath(UCHAR PortType);
 USHORT TransDevIDtoBit(UCHAR DeviceIndex);
 void TurnOnCRTPad(void);
@@ -85,31 +96,38 @@ void TurnOnDVP2Pad(void);
 void TurnOffDVP2Pad(void);
 void TurnOnDVP12Pad(void);
 void TurnOffDVP12Pad(void);
-void TurnOnScaler(UCHAR bDisplayPath);
 void TurnOffScaler(UCHAR bDisplayPath);
-void TurnOnHorScaler(UCHAR bDisplayPath);
-void TurnOffHorScaler(UCHAR bDisplayPath);
-void TurnOnVerScaler(UCHAR bDisplayPath);
-void TurnOffVerScaler(UCHAR bDisplayPath);
 
 void Set12BitDVP(void);
 void Set24BitDVP(void);
 void TurnOnDAC(void);
 void TurnOffDAC(void);
-void SerialLoadTable(UCHAR **ppucDisplay1VESAModeInitRegs, UCHAR ucI2Cport, UCHAR ucI2CAddr);
-void SerialLoadRegBits(UCHAR **ppucDisplay1VESAModeInitRegs, UCHAR ucRegGroup, UCHAR ucI2Cport, UCHAR ucI2CAddr);
-void SerialLoadReg(UCHAR **ppucDisplay1VESAModeInitRegs, UCHAR ucRegGroup, UCHAR ucI2Cport, UCHAR ucI2CAddr);
+
+void SerialLoadTable(REG_PACKAGE *pREG_PACKAGE_Table);
+
 void LoadDisplay1VESAModeInitRegs(void);
 void VESASetBIOSData(USHORT ModeNum);
 void DisableDisplayPathAndDevice(UCHAR DisplayPath);
-CI_STATUS GetDevicePortConfig(UCHAR bDeviceIndex, PORT_CONFIG **ppPortConfig);
+CI_STATUS GetDevicePortConfig(UCHAR bDeviceIndex);
+CI_STATUS GetSupportDevice(UCHAR bDeviceIndex);
+UCHAR  GetDevicePort(UCHAR DeviceIndex);
+UCHAR Get_CRT_SYNC(void);
+void TurnOffDVPMask(UCHAR ucDevPort);
+void TurnOnDVPMask(UCHAR ucDevPort);
+void TurnOffCRTMask(void);
+void TurnOffDVP1Mask(void);
+void TurnOffDVP2Mask(void);
+void TurnOnCRTMask(void);
+void TurnOnDVP1Mask(void);
+void TurnOnDVP2Mask(void);
 void PowerSequenceOn(void);
 void PowerSequenceOff(void);
 void SequencerOn(UCHAR DisplayPath);
 void SequencerOff(UCHAR bDisplayPath);
 void ControlPwrSeqOn(UCHAR bDeviceIndex);
 void ControlPwrSeqOff(UCHAR bDeviceIndex);
-void LongWait(void);
+
+void WaitLong(UCHAR ucWaitVsyncCount);
 UCHAR Get_DEV_ID(UCHAR DisplayPath);
 void Set_DEV_ID(UCHAR DeviceID, UCHAR DisplayPath);
 UCHAR Get_NEW_DEV_ID(UCHAR DisplayPath);
@@ -127,6 +145,15 @@ UCHAR Get_LCD2_TABLE_INDEX(void);
 void Set_LCD_TABLE_INDEX(UCHAR bLCDIndex);
 USHORT Get_VESA_MODE(UCHAR DisplayPath);
 void Set_VESA_MODE(USHORT ModeNum, UCHAR DisplayPath);
+UCHAR Get_TMDS_TX_ID(void);
+UCHAR Get_HDMI_TYPE(void);
+void Set_HDMI_TYPE(UCHAR ucHDMIType);
+UCHAR Get_HDMI_Output_Signal(UCHAR DisplayPath);
+void Set_HDMI_Output_Signal(UCHAR ucOutputSignal);
+void GetHDMIVideoCodeID(UCHAR ucHDMIType, UCHAR* ucHDMIVCID);
+void SetEP932MInitReg(UCHAR ucDeviceID);
+void SetHDMIInfoframe(UCHAR ucHDMIType);
+
 void ResetATTR(void);
 void EnableATTR(void);
 void SetCRReg(UCHAR bRegIndex, UCHAR bRegValue, UCHAR bMask);
@@ -148,19 +175,21 @@ void SetDPMS(UCHAR DPMSState, UCHAR DisplayPath);
 CI_STATUS DetectMonitor(void);
 void WaitDisplayPeriod(void);
 void WaitPowerSequenceDone(void);
-CI_STATUS CheckForDSTNPanel(UCHAR bDeviceIndex);
 USHORT GetVESAMEMSize(void);
 void SetDeviceSupport(void);
 
+/* I2C function */
+void CBIOSI2CWriteClock(UCHAR I2CPort, UCHAR data);
+void CBIOSI2CDelay(UCHAR I2CPort);
+void CBIOSI2CWriteData(UCHAR I2CPort, UCHAR data);
+void CBIOSI2CStart(UCHAR I2CPort);
+void CBIOSSendI2CDataByte(UCHAR I2CPort, UCHAR Data);
+UCHAR CBIOSCheckACK(UCHAR I2CPort);
+UCHAR CBIOSReceiveI2CDataByte(UCHAR I2CPort, UCHAR I2CSlave);
+void CBIOSSendNACK(UCHAR I2CPort);
+void CBIOSI2CStop(UCHAR I2CPort);
+UCHAR CBIOSReadI2C(UCHAR I2CPort, UCHAR I2CSlave, UCHAR RegIdx, UCHAR* RegData);
+UCHAR CBIOSWriteI2C(UCHAR I2CPort, UCHAR I2CSlave, UCHAR RegIdx, UCHAR RegData);
+void CBIOSGetDeviceI2CInformation(UCHAR ucDevice, UCHAR* ucI2Cport, UCHAR* ucI2CAddress);
 
-void I2CWriteClock(UCHAR I2CPort, UCHAR data);
-void I2CDelay(UCHAR I2CPort);
-void I2CWriteData(UCHAR I2CPort, UCHAR data);
-void I2CStart(UCHAR I2CPort);
-void SendI2CDataByte(UCHAR I2CPort, UCHAR Data);
-rdcbool CheckACK(UCHAR I2CPort);
-UCHAR ReceiveI2CDataByte(UCHAR I2CPort, UCHAR I2CSlave);
-void SendNACK(UCHAR I2CPort);
-void I2CStop(UCHAR I2CPort);
-UCHAR ReadI2C(UCHAR I2CPort, UCHAR I2CSlave, UCHAR RegIdx, UCHAR* RegData);
-UCHAR WriteI2C(UCHAR I2CPort, UCHAR I2CSlave, UCHAR RegIdx, UCHAR RegData);
+

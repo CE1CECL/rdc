@@ -2,9 +2,14 @@
 # Makefile for the RDC framebuffer driver (for Linux Kernel 2.6)
 #
 
-
 obj-$(CONFIG_FB_RDC)		  += rdcfb.o
+obj-m += rdcfb.o
 
 
-rdcfb-y	:= rdcfbdev.o CInt10.o
-rdcfb-objs := $(rdcfb-y)
+rdcfb-y	:= CInt10.o rdcfbdev.o
+
+all:
+	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) modules
+ 
+clean:
+	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) clean
