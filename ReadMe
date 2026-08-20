@@ -22,3 +22,5 @@
 
 5. put driver directory in %source%/drivers/video/rdc
 
+6. Add "obj-$(CONFIG_FB_RDC) += rdc/" into %source%/drivers/video/Makefiel
+
