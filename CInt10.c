@@ -1,23 +1,31 @@
-/* 
+/*
  * Copyright (C) 2009 RDC Semiconductor Co.,Ltd
+ * All Rights Reserved.
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sub license, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial portions
+ * of the Software.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+ * IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+ * ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * For technical support : 
- *     <rdc_fb@rdc.com.tw>
+ *     <rdc_xorg@rdc.com.tw>
  */
-
+ 
 
 #include <linux/string.h>
 #include <asm/io.h>
@@ -287,7 +295,7 @@ void SetTimingRegs(UCHAR ucDisplayPath, MODE_INFO *pModeInfo, RRATE_TABLE *pRRat
     USHORT usVtotal, usVDispEnd, usVBlankStart, usVBlankEnd, usVSyncStart, usVSyncEnd;
     ULONG  ulPixelClock;
     
-    
+    PRINTK(KERN_INFO "==Enter SetTimingRegs()==\n");
 
     if (pRRateTable->Attribute & HB)
     {
@@ -315,46 +323,46 @@ void SetTimingRegs(UCHAR ucDisplayPath, MODE_INFO *pModeInfo, RRATE_TABLE *pRRat
 
     ulPixelClock =  pRRateTable->Clock;
     
-    
+    PRINTK(KERN_INFO "H total = %d\n", usHtotal);
     SetHTotal(ucDisplayPath, usHtotal);
     
-    
+    PRINTK(KERN_INFO "H disp end = %d\n", usHDispEnd);
     SetHDisplayEnd(ucDisplayPath, usHDispEnd);
 
-    
+    PRINTK(KERN_INFO "H blank start = %d\n", usHBlankStart);
     SetHBlankingStart(ucDisplayPath, usHBlankStart);
 
-    
+    PRINTK(KERN_INFO "H blank end = %d\n", usHBlankEnd);
     SetHBlankingEnd(ucDisplayPath, usHBlankEnd);
 
-    
+    PRINTK(KERN_INFO "H sync start = %d\n", usHSyncStart);
     SetHSyncStart(ucDisplayPath, usHSyncStart);
 
-    
+    PRINTK(KERN_INFO "H sync end = %d\n", usHSyncEnd);
     SetHSyncEnd(ucDisplayPath, usHSyncEnd);
 
-    
+    PRINTK(KERN_INFO "V total = %d\n", usVtotal);
     SetVTotal(ucDisplayPath, usVtotal);
     
-    
+    PRINTK(KERN_INFO "V disp end = %d\n", usVDispEnd);
     SetVDisplayEnd(ucDisplayPath, usVDispEnd);
 
-    
+    PRINTK(KERN_INFO "V blank start = %d\n", usVBlankStart);
     SetVBlankingStart(ucDisplayPath, usVBlankStart);
 
-    
+    PRINTK(KERN_INFO "V blank end = %d\n", usVBlankEnd);
     SetVBlankingEnd(ucDisplayPath, usVBlankEnd);
 
-    
+    PRINTK(KERN_INFO "V sync start = %d\n", usVSyncStart);
     SetVSyncStart(ucDisplayPath, usVSyncStart);
 
-    
+    PRINTK(KERN_INFO "V sync end = %d\n", usVSyncEnd);
     SetVSyncEnd(ucDisplayPath, usVSyncEnd);
     
-    
+    PRINTK(KERN_INFO "Pixel clock = %ld\n", ulPixelClock);
     SetPixelClock(ucDisplayPath, ulPixelClock);
 
-    
+    PRINTK(KERN_INFO "==Exit SetTimingRegs()==\n");
 }
 
 
@@ -880,7 +888,7 @@ void LoadVESATiming(UCHAR bDisplayPath, USHORT wModeNum)
     UCHAR bR_Rate_value = 0x0;
     MODE_INFO *pModeInfo = NULL;
     RRATE_TABLE *pRRateTable = NULL;
-    
+    PRINTK(KERN_INFO "==Enter LoadVESATiming()==\n");
     bR_Rate_value = Get_RRATE_ID(bDisplayPath);
     
     if(GetModePointerFromVESATable(wModeNum, bR_Rate_value, &pModeInfo, &pRRateTable))
@@ -889,10 +897,10 @@ void LoadVESATiming(UCHAR bDisplayPath, USHORT wModeNum)
     }
     else
     {
-        
+        PRINTK(KERN_INFO "Mode not found!!\n");
         
     }
-    
+    PRINTK(KERN_INFO "==Exit LoadVESATiming()==\n");
 }
 
 void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum)
@@ -901,11 +909,11 @@ void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum)
     MODE_INFO *pPanelModeInfo, *pUserModeInfo;
     PANEL_TABLE *pPanelTable;
 
-    
+    PRINTK(KERN_INFO "==Enter LoadLCDTiming()==\n");
 
     if(GetModePointerFromLCDTable(bDeviceIndex,  &pPanelModeInfo, &pPanelTable))
     {
-        
+        PRINTK(KERN_INFO "&pPanelTable->Timing = 0x%x\n", (unsigned int)&pPanelTable->Timing);
         SetTimingRegs(bDisplayPath, pPanelModeInfo, &pPanelTable->Timing);
         Get_MODE_INFO(wModeNum, &pUserModeInfo);
         SetScalingFactor(bDisplayPath, pUserModeInfo, pPanelModeInfo);
@@ -915,7 +923,7 @@ void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum)
         
     }
 
-    
+    PRINTK(KERN_INFO "==Exit LoadLCDTiming()==\n");
 }
 
 void SetScalingFactor(UCHAR bDisplayPath, MODE_INFO *pUserModeInfo, MODE_INFO *pPanelModeInfo)
@@ -925,7 +933,7 @@ void SetScalingFactor(UCHAR bDisplayPath, MODE_INFO *pUserModeInfo, MODE_INFO *p
     USHORT usUserModeHSize, usUserModeVSize;
     USHORT usPanelModeHSize, usPanelModeVSize;
 
-    
+    PRINTK(KERN_INFO "==Enter SetScalingFactor()==\n");
     usUserModeHSize = pUserModeInfo->H_Size;
 
     usUserModeVSize = pUserModeInfo->V_Size;
@@ -944,7 +952,7 @@ void SetScalingFactor(UCHAR bDisplayPath, MODE_INFO *pUserModeInfo, MODE_INFO *p
 
     if (usPanelModeHSize > usUserModeHSize)
     {
-        
+        PRINTK(KERN_INFO "Enable H scaler\n");
         dwScalingFactor = ((ULONG)usUserModeHSize << 12) / usPanelModeHSize;
         SetHorScalingFactor(bDisplayPath, dwScalingFactor);
         TurnOnHorScaler(bDisplayPath);
@@ -953,13 +961,13 @@ void SetScalingFactor(UCHAR bDisplayPath, MODE_INFO *pUserModeInfo, MODE_INFO *p
 
     if (usPanelModeVSize > usUserModeVSize)
     {
-        
+        PRINTK(KERN_INFO "Enable V scaler\n");
         dwScalingFactor = ((ULONG)usUserModeVSize << 11) / usPanelModeVSize;
         SetVerScalingFactor(bDisplayPath, dwScalingFactor);
         TurnOnVerScaler(bDisplayPath);
         TurnOnScaler(bDisplayPath);
     }
-    
+    PRINTK(KERN_INFO "==Exit SetScalingFactor()==\n");
 }
 
 void SetHorScalingFactor(UCHAR bDisplayPath, USHORT wValue)
@@ -1013,7 +1021,7 @@ CI_STATUS GetModePointerFromVESATable(USHORT wModeNum, UCHAR ucRRIndex, MODE_INF
 {
     int iRRateTableIndex;
 
-    
+    PRINTK(KERN_INFO "==Enter GetModePointerFromVESATable()==\n");
  
     
     if(Get_MODE_INFO_From_VESA_Table(wModeNum, ppModeInfo))
@@ -1023,36 +1031,36 @@ CI_STATUS GetModePointerFromVESATable(USHORT wModeNum, UCHAR ucRRIndex, MODE_INF
 
         for(iRRateTableIndex = 0; iRRateTableIndex < (*ppModeInfo)->RRTableCount; iRRateTableIndex++, (*ppRRateTable)++)
         {
-            
+            PRINTK(KERN_INFO "*ppRRateTable = 0x%x\n", *ppRRateTable);
 
             if(((*ppRRateTable)->RRate_ID == ucRRIndex) && (!((*ppRRateTable)->Attribute & DISABLE)))
             {
-                
-                
+                PRINTK(KERN_INFO "*ppRRateTable = 0x%x\n", *ppRRateTable);
+                PRINTK(KERN_INFO "  Exit1 GetModePointerFromVESATable()== return success\n");
                 return ci_true;
             }
         }
     }
 
     
-    
+    PRINTK(KERN_INFO "  Exit2 GetModePointerFromVESATable()== return fail!!\n");
     return ci_false;
 }
 
 
 CI_STATUS GetModePointerFromLCDTable(UCHAR bDeviceIndex, MODE_INFO **ppModeInfo, PANEL_TABLE **ppPanelTable)
 {
-    
+    PRINTK(KERN_INFO "==Enter GetModePointerFromLCDTable()==\n");
     if (Get_MODE_INFO_From_LCD_Table(bDeviceIndex, ppModeInfo))
     {
         *ppPanelTable = (PANEL_TABLE*)((int)(*ppModeInfo) + sizeof(MODE_INFO));
-        
-        
+        PRINTK(KERN_INFO "*ppPanelTable = 0x%x\n", *ppPanelTable);
+        PRINTK(KERN_INFO "==Exit1 GetModePointerFromLCDTable()== return success\n");
         return ci_true;
     }
     else
     {
-        
+        PRINTK(KERN_INFO "==Exit1 GetModePointerFromLCDTable()== return fail\n");
         return ci_false;
     }
 }
@@ -1083,7 +1091,7 @@ CI_STATUS Get_MODE_INFO_From_LCD_Table(UCHAR bDeviceIndex, MODE_INFO **ppModeInf
 {
     UCHAR bLCDTableIndex;
      
-    
+    PRINTK(KERN_INFO "==Enter Get_MODE_INFO_From_LCD_Table()==\n");
 
     *ppModeInfo = pLCDTable;
     
@@ -1097,32 +1105,32 @@ CI_STATUS Get_MODE_INFO_From_LCD_Table(UCHAR bDeviceIndex, MODE_INFO **ppModeInf
     }
     else
     {
-        
+        PRINTK(KERN_INFO "==Exit1 Get_MODE_INFO_From_LCD_Table()== return fail!!\n");
         return ci_false;
     }
 
 
     if (bLCDTableIndex == 0)
     {
-        
-        
+        PRINTK(KERN_INFO "LCD Index = 0\n");
+        PRINTK(KERN_INFO "==Exit2 Get_MODE_INFO_From_LCD_Table()== return fail!!\n");
         return ci_false;
     }
 
     while ((*ppModeInfo)->H_Size != 0xFFFF)
     {
-        
+        PRINTK(KERN_INFO "(*ppModeInfo)->H_Size = %d\n", (*ppModeInfo)->H_Size);
 
         if (bLCDTableIndex == 1)
         {
-            
+            PRINTK(KERN_INFO "==Exit3 Get_MODE_INFO_From_LCD_Table()== return success\n");
             return ci_true;
         }
         (*ppModeInfo) = (MODE_INFO*)((int)*ppModeInfo + sizeof(MODE_INFO) + sizeof(PANEL_TABLE));
         bLCDTableIndex--;
     }
 
-    
+    PRINTK(KERN_INFO "==Exit4 Get_MODE_INFO_From_LCD_Table()== return fail!!\n");
 
     return ci_false;
     
@@ -1150,19 +1158,19 @@ CI_STATUS Get_MODE_INFO_From_VESA_Table(USHORT wModeNum, MODE_INFO **ppModeInfo)
 {
     UCHAR ucColorDepth;
 
-    
+    PRINTK(KERN_INFO "==Enter Get_MODE_INFO_From_VESA_Table()==\n");
 
     *ppModeInfo = pVESATable;
 
     while((*ppModeInfo)->H_Size != 0xFFFF)
     {
-        
-        
+        PRINTK(KERN_INFO "*ppModeInfo = 0x%x\n", *ppModeInfo);
+        PRINTK(KERN_INFO "(*ppModeInfo)->H_Size = %d\n", (*ppModeInfo)->H_Size);
 
         if (GetModeColorDepth(wModeNum, *ppModeInfo, &ucColorDepth))
         {
-            
-            
+            PRINTK(KERN_INFO "*ppModeInfo = 0x%x\n", *ppModeInfo);
+            PRINTK(KERN_INFO "  Exit1 Get_MODE_INFO_From_VESA_Table()== return success\n");
             return ci_true;
         }
 
@@ -1173,62 +1181,57 @@ CI_STATUS Get_MODE_INFO_From_VESA_Table(USHORT wModeNum, MODE_INFO **ppModeInfo)
 
     while((*ppModeInfo)->H_Size != 0xFFFF)
     {
-        
-        
+        PRINTK(KERN_INFO "*ppModeInfo = 0x%x\n", *ppModeInfo);
+        PRINTK(KERN_INFO "(*ppModeInfo)->H_Size = %d\n", (*ppModeInfo)->H_Size);
 
         if (GetModeColorDepth(wModeNum, *ppModeInfo, &ucColorDepth))
         {
-            
-            
+            PRINTK(KERN_INFO "*ppModeInfo = 0x%x\n", *ppModeInfo);
+            PRINTK(KERN_INFO "  Exit1 Get_MODE_INFO_From_VESA_Table()== return success\n");
             return ci_true;
         }
 
         *ppModeInfo = (MODE_INFO*)((*ppModeInfo)->RRTableCount * sizeof(RRATE_TABLE) + sizeof(MODE_INFO) + (void*)(*ppModeInfo));
     }
 
-    
+    PRINTK(KERN_INFO "  Exit2 Get_MODE_INFO_From_VESA_Table()== return fail!!\n");
     return ci_false;
 }
 #endif
 
 CI_STATUS GetModeColorDepth(USHORT wModeNum, MODE_INFO *pModeInfo, UCHAR *pucColorDepth)
 {
-#if CBIOS_DEBUG
-    
-    
-    
-    
-#endif
+    PRINTK(KERN_INFO "==Enter GetModeColorDepth()==\n");
+    PRINTK(KERN_INFO "pModeInfo->Mode_ID_8bpp = 0x%x\n", pModeInfo->Mode_ID_8bpp);
+    PRINTK(KERN_INFO "pModeInfo->Mode_ID_16bpp = 0x%x\n", pModeInfo->Mode_ID_16bpp);
+    PRINTK(KERN_INFO "pModeInfo->Mode_ID_32bpp = 0x%x\n", pModeInfo->Mode_ID_32bpp);
+
     if(pModeInfo->Mode_ID_8bpp == wModeNum)
     {
         *pucColorDepth = 8;
-#if CBIOS_DEBUG
-        
-#endif
+
+        PRINTK(KERN_INFO "==Exit1 GetModeColorDepth()== *pucColorDepth = %d\n", *pucColorDepth);
+
         return ci_true;
     }
     else if(pModeInfo->Mode_ID_16bpp == wModeNum)
     {
         *pucColorDepth = 16;
-#if CBIOS_DEBUG
-        
-#endif
+
+        PRINTK(KERN_INFO "==Exit2 GetModeColorDepth()== *pucColorDepth = %d\n", *pucColorDepth);
+
         return ci_true;
     }
     else if(pModeInfo->Mode_ID_32bpp == wModeNum)
     {
         *pucColorDepth = 32;
-#if CBIOS_DEBUG
-        
-#endif
+        PRINTK(KERN_INFO "==Exit3 GetModeColorDepth()== *pucColorDepth = %d\n", *pucColorDepth);
         return ci_true;
     }
     else
     {
         *pucColorDepth = 0;
-#if CBIOS_DEBUG
-        
-#endif
+        PRINTK(KERN_INFO "==Exit4 GetModeColorDepth()== *pucColorDepth = %d\n", *pucColorDepth);
         return ci_false;
     }    
 }
@@ -1724,7 +1727,7 @@ void LoadDisplay1VESAModeInitRegs()
 
     UnLockCR0ToCR7();
     
-    
+    PRINTK(KERN_INFO "&pucDisplay1VESAModeInitRegs = 0x%x\n", &pucDisplay1VESAModeInitRegs);
     SerialLoadTable(&pucDisplay1VESAModeInitRegs, 0, 0);
 
     ResetATTR();
@@ -1766,23 +1769,23 @@ void Disabl_EDIsplayPathAndDevice(UCHAR bDisplayPath)
 
 CI_STATUS GetDevicePortConfig(UCHAR bDeviceIndex, PORT_CONFIG **ppDevicePortConfig)
 {
-    
+    PRINTK(KERN_INFO "==Enter GetDevicePortConfig()==\n");
 
     *ppDevicePortConfig = pPortConfig;
     
     while(((*ppDevicePortConfig)->DevID != 0xFF) && ((*ppDevicePortConfig)->Attribute & Dev_SUPPORT))
     {
-        
+        PRINTK(KERN_INFO "(*ppDevicePortConfig)->DevID = %x\n", (*ppDevicePortConfig)->DevID);
         
         if (bDeviceIndex == (*ppDevicePortConfig)->DevID)
         {
-            
+            PRINTK(KERN_INFO "  Exit1 GetDevicePortConfig()== return success\n");
             return ci_true;
         }
         (*ppDevicePortConfig)++;
     }
 
-    
+    PRINTK(KERN_INFO "  Exit1 GetDevicePortConfig()== return fail!!\n");
     return ci_false;
 }
 
@@ -2178,7 +2181,7 @@ void ClearFrameBuffer(UCHAR DisplayPath,ULONG *pFrameBufferBase, MODE_INFO *pMod
     ULONG dwWidth = (ULONG)pModeInfo->H_Size, dwHeight = (ULONG)pModeInfo->V_Size, dwFactor  = 0;
     ULONG i = 0;
 
-    
+    PRINTK(KERN_INFO "==Enter ClearFrameBuffer()==\n");
     
     
     
@@ -2199,7 +2202,7 @@ void ClearFrameBuffer(UCHAR DisplayPath,ULONG *pFrameBufferBase, MODE_INFO *pMod
     {
         *(pFrameBufferBase+i) = 0x00000000;
     }
-    
+    PRINTK(KERN_INFO "==Exit ClearFrameBuffer()==\n");
     
 }
 
@@ -2355,25 +2358,25 @@ void SetDeviceSupport()
     
     if (GetDevicePortConfig(CRT_ID, &pDevicePortConfig))
     {
-        
+        PRINTK(KERN_INFO "CRT supported\n");
         bCRTSUPPORT = ci_true;
     }
     
     if (GetDevicePortConfig(LCD_ID, &pDevicePortConfig))
     {
-        
+        PRINTK(KERN_INFO "LCD supported\n");
         bLCDSUPPORT = ci_true;
     }
 
     if (GetDevicePortConfig(DVI_ID, &pDevicePortConfig))
     {
-        
+        PRINTK(KERN_INFO "DVI supported\n");
         bDVISUPPORT = ci_true;
     }
     
     if (GetDevicePortConfig(TV_ID, &pDevicePortConfig))
     {
-        
+        PRINTK(KERN_INFO "TV supported\n");
         bTVSUPPORT = ci_true;
     }
 }
@@ -2385,9 +2388,9 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     MODE_INFO   *pModeInfo = NULL;
     UCHAR    bColorDepth = 0;
     UCHAR    bCurDeviceID, bNewDeviceID;
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Entry VBE_SetMode Mode number 0x%x== \n",wModeNum);
+
     if (wModeNum < 0x100)
     {
         SetVBERerurnStatus(VBEFunctionCallFail, &pCBIOSExtension->CBiosArguments);
@@ -2400,9 +2403,7 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     if(!Get_MODE_INFO(wModeNum, &pModeInfo))
     {
         SetVBERerurnStatus(VBEFunctionCallFail, &pCBIOSExtension->CBiosArguments);
-    #if CBIOS_DEBUG
-        
-    #endif
+        PRINTK(KERN_INFO "==Exit1 VBE_SetMode return 0x%x== \n",VBEFunctionCallFail);
         return ci_true;
     }
     
@@ -2441,7 +2442,7 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     SetPitch(DISP1, wPitch);
 
     
-    
+    PRINTK(KERN_INFO " \n");
     Get_MODE_INFO(wModeNum, &pModeInfo);
     GetModeColorDepth(wModeNum, pModeInfo, &bColorDepth);
     SetColorDepth(DISP1, bColorDepth);
@@ -2451,18 +2452,18 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     
 
     
-    
+    PRINTK(KERN_INFO " \n");
     if(!(pCBIOSExtension->CBiosArguments.reg.x.BX & BIT15))
     {
         ClearFrameBuffer(DISP1,(ULONG*)(pCBIOSExtension->VideoVirtualAddress),pModeInfo,bColorDepth);
     }
 
     
-    
+    PRINTK(KERN_INFO " \n");
     SetFIFO(DISP1);
 
     
-    
+    PRINTK(KERN_INFO " \n");
     ConfigDigitalPort(DISP1);
 
     TurnOnDigitalPort(bNewDeviceID);
@@ -2470,18 +2471,17 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     
 
     
-    
+    PRINTK(KERN_INFO " \n");
     ControlPwrSeqOn(bNewDeviceID);
 
     
-    
+    PRINTK(KERN_INFO " \n");
     SequencerOn(DISP1);
     
     SetVBERerurnStatus(VBEFunctionCallSuccessful, &pCBIOSExtension->CBiosArguments);
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Exit2 VBE_SetMode return 0x%x== \n",VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 
@@ -2496,9 +2496,9 @@ CI_STATUS VBE_SetGetScanLineLength (CBIOS_ARGUMENTS *pCBiosArguments)
     USHORT    VBEReturnStatus = VBEFunctionCallFail;
     USHORT    wPitchToBeSet = pCBiosArguments->reg.x.CX; 
     
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Entry VBE_SetGetScanLineLength== \n");
+
     if (pCBiosArguments->reg.x.AX == 0x4f06)
     {
         bDispalyPath = DISP1;
@@ -2510,9 +2510,9 @@ CI_STATUS VBE_SetGetScanLineLength (CBIOS_ARGUMENTS *pCBiosArguments)
     else
     {
         SetVBERerurnStatus(VBEFunctionCallFail, pCBiosArguments);
-    #if CBIOS_DEBUG
-        
-    #endif
+
+        PRINTK(KERN_INFO "==Exit1 VBE_SetGetScanLineLength return 0x%x== \n",VBEFunctionCallFail);
+
         return ci_true;
     }
     
@@ -2539,12 +2539,12 @@ CI_STATUS VBE_SetGetScanLineLength (CBIOS_ARGUMENTS *pCBiosArguments)
             {
                 wMaxPitchInBytes = 0xFFF8;
             }
-        #if CBIOS_DEBUG
-            
-            
-            
-            
-        #endif
+
+            PRINTK(KERN_INFO "==VBE_SetGetScanLineLength Color Depth = 0x%x== \n",bColorDepth);
+            PRINTK(KERN_INFO "==VBE_SetGetScanLineLength Mem Size = 0x%x== \n",dwVESAMemSizeInBytes);
+            PRINTK(KERN_INFO "==VBE_SetGetScanLineLength Current Disp End = 0x%x== \n",wCurrentVDispEnd);
+            PRINTK(KERN_INFO "==VBE_SetGetScanLineLength Max Pitch = 0x%x== \n",wMaxPitchInBytes);
+
             if ((pCBiosArguments->reg.lh.BL == 0) || (pCBiosArguments->reg.lh.BL == 2))
             {
                 if (pCBiosArguments->reg.lh.BL == 0)
@@ -2581,9 +2581,9 @@ CI_STATUS VBE_SetGetScanLineLength (CBIOS_ARGUMENTS *pCBiosArguments)
             pCBiosArguments->reg.x.DX = (dwVESAMemSizeInBytes / (USHORT)pCBiosArguments->reg.x.BX);
         }
     }
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit2 VBE_SetGetScanLineLength return 0x%x== \n",VBEReturnStatus);
+
     SetVBERerurnStatus(VBEReturnStatus, pCBiosArguments);
     return ci_true;
 }
@@ -2595,7 +2595,7 @@ CI_STATUS VBE_SetGetDACPaletteFormat (CBIOS_ARGUMENTS *pCBiosArguments)
     UCHAR   ucColorDepth;
     MODE_INFO *pModeInfo;
 
-    
+    PRINTK(KERN_INFO " VBE_SetGetDACPaletteFormat() \n");    
 
     if (pCBiosArguments->reg.lh.BL > 1)
     {
@@ -2616,13 +2616,13 @@ CI_STATUS VBE_SetGetDACPaletteFormat (CBIOS_ARGUMENTS *pCBiosArguments)
         if (pCBiosArguments->reg.lh.BL == 6)
         {
             SetCRReg(0xA8, 0, BIT1);
-            
+            PRINTK(KERN_INFO "SetCRReg(0xA8, 0, BIT1);\n");
         }
         else
         {
             
             SetCRReg(0xA8, 1, BIT1);
-            
+            PRINTK(KERN_INFO "SetCRReg(0xA8, 1, BIT1);\n");
         }
     }
     else
@@ -2635,7 +2635,7 @@ CI_STATUS VBE_SetGetDACPaletteFormat (CBIOS_ARGUMENTS *pCBiosArguments)
     
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
 
-    
+    PRINTK(KERN_INFO "  VBE_SetGetDACPaletteFormat() return\n");
     return ci_true;
 }
 
@@ -2647,7 +2647,7 @@ CI_STATUS VBE_LoadUnloadPaletteData (CBIOS_ARGUMENTS *pCBiosArguments)
     ULONG   *pulARGBData;
     short   sNumOfData;
 
-    
+    PRINTK(KERN_INFO " VBE_LoadUnloadPaletteData()\n");
 
     SetVBERerurnStatus(VBEFunctionCallNotSupported, pCBiosArguments);
 
@@ -2681,7 +2681,7 @@ CI_STATUS VBE_LoadUnloadPaletteData (CBIOS_ARGUMENTS *pCBiosArguments)
     {
         
         OutPort(DAC_INDEX_WRITE, ucStartIndex);
-        
+        PRINTK(KERN_INFO "  OutPort(0x%x, 0x%x);\n", DAC_INDEX_WRITE, ucStartIndex);        
 
         if (bWaitVSync)
             LongWait();
@@ -2689,16 +2689,16 @@ CI_STATUS VBE_LoadUnloadPaletteData (CBIOS_ARGUMENTS *pCBiosArguments)
         for ( ; sNumOfData > 0; sNumOfData--, pulARGBData++)
         {
             OutPort(DAC_DATA, (UCHAR)(*pulARGBData >> 16));
-            
+            PRINTK(KERN_INFO "  OutPort(0x%x, 0x%x);\n", DAC_DATA, (UCHAR)(*pulARGBData >> 16));
             OutPort(DAC_DATA, (UCHAR)(*pulARGBData >> 8));
-            
+            PRINTK(KERN_INFO "  OutPort(0x%x, 0x%x);\n", DAC_DATA, (UCHAR)(*pulARGBData >> 8));
             OutPort(DAC_DATA, (UCHAR)*pulARGBData);
-            
+            PRINTK(KERN_INFO "  OutPort(0x%x, 0x%x);\n", DAC_DATA, (UCHAR)*pulARGBData);
         }        
     }
 
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
-    
+    PRINTK(KERN_INFO "  VBE_LoadUnloadPaletteData() return\n");
     return ci_true;
 }
 
@@ -2707,9 +2707,7 @@ CI_STATUS OEM_QueryBiosInfo (CBIOS_ARGUMENTS *pCBiosArguments)
 {
     USHORT    VBEReturnStatus = VBEFunctionCallFail;
 
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_QueryBiosInfo()== \n");
 
     
 
@@ -2746,30 +2744,24 @@ CI_STATUS OEM_QueryBiosInfo (CBIOS_ARGUMENTS *pCBiosArguments)
 
     VBEReturnStatus = VBEFunctionCallSuccessful;
     SetVBERerurnStatus(VBEReturnStatus, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit OEM_QueryBiosInfo()== \n");
+
     return ci_true;
 }
 CI_STATUS OEM_QueryBiosCaps (CBIOS_ARGUMENTS *pCBiosArguments)
 {
     
-#if CBIOS_DEBUG
-    
-#endif
 
+    PRINTK(KERN_INFO "==Entry OEM_QueryBiosCaps()== \n");
+    PRINTK(KERN_INFO "==Exit OEM_QueryBiosCaps()== \n");
 
-#if CBIOS_DEBUG
-    
-#endif
     return ci_true;
 }
 
 CI_STATUS OEM_QueryExternalDeviceInfo (CBIOS_ARGUMENTS *pCBiosArguments)
 {
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_QueryExternalDeviceInfo()== \n");
 
     pCBiosArguments->reg.lh.BL = ReadScratch(IDX_SCRATCH_20);
     pCBiosArguments->reg.ex._EBX <<= 16;
@@ -2783,18 +2775,18 @@ CI_STATUS OEM_QueryExternalDeviceInfo (CBIOS_ARGUMENTS *pCBiosArguments)
     pCBiosArguments->reg.x.DX = 0xFFFF;
 
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit OEM_QueryExternalDeviceInfo()== \n");
+
     return ci_true;
 }
 
 CI_STATUS OEM_QueryDisplayPathInfo (CBIOS_ARGUMENTS *pCBiosArguments)
 {
     UCHAR ScratchTempData;
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Entry OEM_QueryDisplayPathInfo()== \n");
+
     pCBiosArguments->reg.ex._EBX = 0;
 
     pCBiosArguments->reg.lh.BL |= Get_NEW_DEV_ID(DISP1);
@@ -2841,9 +2833,9 @@ CI_STATUS OEM_QueryDisplayPathInfo (CBIOS_ARGUMENTS *pCBiosArguments)
     pCBiosArguments->reg.x.CX |= Get_VESA_MODE(DISP2);
     
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit OEM_QueryDisplayPathInfo()== \n");
+
     return ci_true;
 
 }
@@ -2852,9 +2844,8 @@ CI_STATUS OEM_QueryDeviceConnectStatus (CBIOS_ARGUMENTS *pCBiosArguments)
 {
     UCHAR *pucPCIDataStruct = (UCHAR*)PCIDataStruct;
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_QueryDeviceConnectStatus()== \n");
+
     pCBiosArguments->reg.x.BX = 0;
     
     if (*(USHORT*)(pucPCIDataStruct + OFF_DID) == 0x2010)
@@ -2895,9 +2886,9 @@ CI_STATUS OEM_QueryDeviceConnectStatus (CBIOS_ARGUMENTS *pCBiosArguments)
     }
     
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit OEM_QueryDeviceConnectStatus()== \n");
+
     return ci_true;
 }
 
@@ -2910,37 +2901,34 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
     USHORT wModeNum = 0;
     USHORT wSerialNumber;
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Enter OEM_QuerySupportedMode()== \n");
 
     wSerialNumber = pCBiosArguments->reg.x.CX;
-    
+    PRINTK(KERN_INFO "wSerialNumber = %d\n", wSerialNumber);
 
     pModeInfo     = (MODE_INFO*)pVESATable;
     
     while (pModeInfo->H_Size != 0xFFFF)
     {
-#if CBIOS_DEBUG
-        
-        
-        
-#endif
+        PRINTK(KERN_INFO "pModeInfo->H_Size = %d \n", pModeInfo->H_Size);
+        PRINTK(KERN_INFO "pModeInfo->V_Size = %d \n", pModeInfo->V_Size);
+        PRINTK(KERN_INFO "sizeof(RRATE_TABLE) = %d \n", sizeof(RRATE_TABLE));
+
         for (ModeNumIndex = 0; ModeNumIndex < 3; ModeNumIndex++)
         {
             switch (ModeNumIndex)
             {
                 case 0:
                     wModeNum = pModeInfo->Mode_ID_8bpp;
-                        
+                        PRINTK(KERN_INFO "case 0: wModeNum = 0x%x \n", wModeNum);
                     break;
                 case 1:
                     wModeNum = pModeInfo->Mode_ID_16bpp;
-                        
+                        PRINTK(KERN_INFO "case 1: wModeNum = 0x%x \n", wModeNum);
                     break;
                 case 2:
                     wModeNum = pModeInfo->Mode_ID_32bpp;
-                        
+                        PRINTK(KERN_INFO "case 2: wModeNum = 0x%x \n", wModeNum);
                     break;
             }
 
@@ -2949,7 +2937,7 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
             for (RRateTableIndex = 0; RRateTableIndex < pModeInfo->RRTableCount; RRateTableIndex++, pRRateTable++)
             {
 
-                
+                PRINTK(KERN_INFO "pRRateTable = 0x%x \n", pRRateTable);
 
                 if ((pRRateTable->Attribute & DISABLE) == 0)
                 {
@@ -2957,32 +2945,31 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
                     {
                         
                         pCBiosArguments->reg.x.BX = wModeNum;
-                        
+                        PRINTK(KERN_INFO "mode num = 0x%x \n", pCBiosArguments->reg.x.BX);
 
                         
                         GetModeColorDepth(wModeNum, pModeInfo, &pCBiosArguments->reg.lh.CL);
-                        
+                        PRINTK(KERN_INFO "color depth = %d \n", pCBiosArguments->reg.lh.CL);
                         
                         
                         pCBiosArguments->reg.lh.CH = pRRateTable->RRate_ID;
-                        
+                        PRINTK(KERN_INFO "RRate ID = %d \n", pCBiosArguments->reg.lh.CH);
                         
                         
                         pCBiosArguments->reg.ex._EDX = (((ULONG)pModeInfo->V_Size) << 16) | (ULONG)pModeInfo->H_Size;
-                        
+                        PRINTK(KERN_INFO "H x V = %d x %d \n", pCBiosArguments->reg.x.DX, pCBiosArguments->reg.ex._EDX>>16);
                         
                         
                         pCBiosArguments->reg.x.SI = pRRateTable->Attribute;
                         
                         
                         pCBiosArguments->reg.ex._EDI = pRRateTable->Clock;
-                        
+                        PRINTK(KERN_INFO "dot clk = %dkhz \n", pCBiosArguments->reg.ex._EDI);
 
                         SetVBERerurnStatus (VBEFunctionCallSuccessful, pCBiosArguments);
 
-                    #if CBIOS_DEBUG
-                        
-                    #endif
+                        PRINTK(KERN_INFO "  Exit1 OEM_QuerySupportedMode() return 0x%x== \n", VBEFunctionCallSuccessful);
+
                         return ci_true;
                     }
                     else
@@ -2996,30 +2983,29 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
     }
 
     pModeInfo = (MODE_INFO*)(&CInt10VESATable);
-    
+    PRINTK(KERN_INFO "*pModeInfo = %X \n", *pModeInfo);
     
     while (pModeInfo->H_Size != 0xFFFF)
     {
-#if CBIOS_DEBUG
-        
-        
-        
-#endif
+        PRINTK(KERN_INFO "pModeInfo->H_Size = %d \n", pModeInfo->H_Size);
+        PRINTK(KERN_INFO "pModeInfo->V_Size = %d \n", pModeInfo->V_Size);
+        PRINTK(KERN_INFO "sizeof(RRATE_TABLE) = %d \n", sizeof(RRATE_TABLE));
+
         for (ModeNumIndex = 0; ModeNumIndex < 3; ModeNumIndex++)
         {
             switch (ModeNumIndex)
             {
                 case 0:
                     wModeNum = pModeInfo->Mode_ID_8bpp;
-                        
+                        PRINTK(KERN_INFO "case 0: wModeNum = 0x%x \n", wModeNum);
                     break;
                 case 1:
                     wModeNum = pModeInfo->Mode_ID_16bpp;
-                        
+                        PRINTK(KERN_INFO "case 1: wModeNum = 0x%x \n", wModeNum);
                     break;
                 case 2:
                     wModeNum = pModeInfo->Mode_ID_32bpp;
-                        
+                        PRINTK(KERN_INFO "case 2: wModeNum = 0x%x \n", wModeNum);
                     break;
             }
 
@@ -3028,7 +3014,7 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
             for (RRateTableIndex = 0; RRateTableIndex < pModeInfo->RRTableCount; RRateTableIndex++, pRRateTable++)
             {
 
-                
+                PRINTK(KERN_INFO "pRRateTable = 0x%x \n", pRRateTable);
 
                 if ((pRRateTable->Attribute & DISABLE) == 0)
                 {
@@ -3036,32 +3022,31 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
                     {
                         
                         pCBiosArguments->reg.x.BX = wModeNum;
-                        
+                        PRINTK(KERN_INFO "mode num = 0x%x \n", pCBiosArguments->reg.x.BX);
 
                         
                         GetModeColorDepth(wModeNum, pModeInfo, &pCBiosArguments->reg.lh.CL);
-                        
+                        PRINTK(KERN_INFO "color depth = %d \n", pCBiosArguments->reg.lh.CL);
                         
                         
                         pCBiosArguments->reg.lh.CH = pRRateTable->RRate_ID;
-                        
+                        PRINTK(KERN_INFO "RRate ID = %d \n", pCBiosArguments->reg.lh.CH);
                         
                         
                         pCBiosArguments->reg.ex._EDX = (((ULONG)pModeInfo->V_Size) << 16) | (ULONG)pModeInfo->H_Size;
-                        
+                        PRINTK(KERN_INFO "H x V = %d x %d \n", pCBiosArguments->reg.x.DX, pCBiosArguments->reg.ex._EDX>>16);
                         
                         
                         pCBiosArguments->reg.x.SI = pRRateTable->Attribute;
                         
                         
                         pCBiosArguments->reg.ex._EDI = pRRateTable->Clock;
-                        
+                        PRINTK(KERN_INFO "dot clk = %dkhz \n", pCBiosArguments->reg.ex._EDI);
 
                         SetVBERerurnStatus (VBEFunctionCallSuccessful, pCBiosArguments);
 
-                    #if CBIOS_DEBUG
-                        
-                    #endif
+                        PRINTK(KERN_INFO "  Exit1 OEM_QuerySupportedMode() return 0x%x== \n", VBEFunctionCallSuccessful);
+
                         return ci_true;
                     }
                     else
@@ -3075,11 +3060,10 @@ CI_STATUS OEM_QuerySupportedMode (CBIOS_ARGUMENTS *pCBiosArguments)
     }        
 
     SetVBERerurnStatus (VBEFunctionCallFail, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif    
-    return ci_true;
 
+    PRINTK(KERN_INFO "  Exit2 OEM_QuerySupportedMode() return 0x%x== \n", VBEFunctionCallFail);
+
+    return ci_true;
 }
 
 CI_STATUS OEM_QueryLCDPanelSizeMode (CBIOS_ARGUMENTS *pCBiosArguments)
@@ -3088,9 +3072,8 @@ CI_STATUS OEM_QueryLCDPanelSizeMode (CBIOS_ARGUMENTS *pCBiosArguments)
     PANEL_TABLE *pPanelTable;
     UCHAR        bColorDepth = pCBiosArguments->reg.lh.CL;
     USHORT        wModeNum;
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Enter OEM_QueryLCDPanelSizeMode()== \n");
 
     SetVBERerurnStatus (VBEFunctionCallFail, pCBiosArguments);
     
@@ -3116,9 +3099,9 @@ CI_STATUS OEM_QueryLCDPanelSizeMode (CBIOS_ARGUMENTS *pCBiosArguments)
             break;
         default:
             SetVBERerurnStatus (VBEFunctionCallFail, pCBiosArguments);
-#if CBIOS_DEBUG
-            
-#endif    
+
+            PRINTK(KERN_INFO "==Exit2 OEM_QueryLCDPanelSizeMode() return 0x%x== \n", VBEFunctionCallFail);
+
             return ci_true;
     }
         
@@ -3138,17 +3121,16 @@ CI_STATUS OEM_QueryLCDPanelSizeMode (CBIOS_ARGUMENTS *pCBiosArguments)
     pCBiosArguments->reg.ex._EDI = pPanelTable->Timing.Clock;
     
     SetVBERerurnStatus (VBEFunctionCallSuccessful, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit1 OEM_QueryLCDPanelSizeMode() return 0x%x== \n", VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 
 CI_STATUS OEM_QueryLCDPWMLevel(CBIOS_ARGUMENTS *pCBiosArguments)
 {
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_QueryLCDPWMLevel()== \n");
+
     SetVBERerurnStatus (VBEFunctionCallFail, pCBiosArguments);
     
     if (!bLCDSUPPORT)
@@ -3195,17 +3177,15 @@ CI_STATUS OEM_SetActiv_EDIsplayDevice (CBIOS_ARGUMENTS *pCBiosArguments)
     UCHAR bNewDeviceIndex1 = pCBiosArguments->reg.lh.CL & 0x0F;
     UCHAR bNewDeviceIndex2 = (pCBiosArguments->reg.lh.CL >> 4) & 0x0F;
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_SetActiv_EDIsplayDevice()== \n");
 
     
     if ((!CheckForNewDeviceAvailable(bNewDeviceIndex1)&& (bNewDeviceIndex1!=0)) || (!CheckForNewDeviceAvailable(bNewDeviceIndex2)&& (bNewDeviceIndex2!=0)))
     {
         SetVBERerurnStatus(VBEFunctionCallFail, pCBiosArguments);
-    #if CBIOS_DEBUG
-        
-    #endif
+
+        PRINTK(KERN_INFO "==Exit1 OEM_SetActiv_EDIsplayDevice() return 0x%x== \n", VBEFunctionCallFail);
+
         return ci_true;
     }
     
@@ -3235,9 +3215,9 @@ CI_STATUS OEM_SetActiv_EDIsplayDevice (CBIOS_ARGUMENTS *pCBiosArguments)
     }
 
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit2 OEM_SetActiv_EDIsplayDevice() return 0x%x== \n", VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 CI_STATUS OEM_SetVESAModeForDisplay2 (CBIOS_Extension *pCBIOSExtension)
@@ -3248,16 +3228,14 @@ CI_STATUS OEM_SetVESAModeForDisplay2 (CBIOS_Extension *pCBIOSExtension)
     UCHAR    bColorDepth = 0;
     UCHAR    bCurDeviceID, bNewDeviceID;
 
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_SetVESAModeForDisplay2()== \n");
 
     if (wModeNum < 0x100)
     {
         SetVBERerurnStatus(VBEFunctionCallFail, &pCBIOSExtension->CBiosArguments);
-    #if CBIOS_DEBUG
-        
-    #endif
+
+        PRINTK(KERN_INFO "==Exit1 OEM_SetVESAModeForDisplay2() return 0x%x== \n", VBEFunctionCallFail);
+
         return ci_true;
     }
     
@@ -3268,9 +3246,9 @@ CI_STATUS OEM_SetVESAModeForDisplay2 (CBIOS_Extension *pCBIOSExtension)
     if(!Get_MODE_INFO(wModeNum, &pModeInfo))
     {
         SetVBERerurnStatus(VBEFunctionCallFail, &pCBIOSExtension->CBiosArguments);
-    #if CBIOS_DEBUG
-        
-    #endif
+
+        PRINTK(KERN_INFO "==Exit2 OEM_SetVESAModeForDisplay2() return 0x%x== \n", VBEFunctionCallFail);
+
         return ci_true;
     }
     
@@ -3337,9 +3315,8 @@ CI_STATUS OEM_SetVESAModeForDisplay2 (CBIOS_Extension *pCBIOSExtension)
     
     SetVBERerurnStatus(VBEFunctionCallSuccessful, &pCBIOSExtension->CBiosArguments);
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Exit3 OEM_SetVESAModeForDisplay2() return 0x%x== \n", VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 
@@ -3348,9 +3325,7 @@ CI_STATUS OEM_SetDevicePowerState (CBIOS_ARGUMENTS *pCBiosArguments)
     UCHAR display1DeviceID, display2DeviceID, TargetDevice, DMPSState;
     USHORT VBEReturnStatus = VBEFunctionCallFail;
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_SetDevicePowerState()== \n");
 
     TargetDevice = pCBiosArguments->reg.lh.CL & 0x0F;
     DMPSState = pCBiosArguments->reg.lh.DL & (BIT1+BIT0);
@@ -3370,9 +3345,8 @@ CI_STATUS OEM_SetDevicePowerState (CBIOS_ARGUMENTS *pCBiosArguments)
 
     SetVBERerurnStatus(VBEReturnStatus, pCBiosArguments);
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Exit OEM_SetDevicePowerState() return 0x%x== \n", VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 
@@ -3381,9 +3355,7 @@ CI_STATUS OEM_SetRefreshRate (CBIOS_ARGUMENTS *pCBiosArguments)
     UCHAR bRRateID, bDisplayPath;
     bRRateID = pCBiosArguments->reg.lh.CL & 0x7F;
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_SetRefreshRate()== \n");
 
     if ( pCBiosArguments->reg.x.BX == SetDisplay1RefreshRate)
         bDisplayPath = DISP1;
@@ -3394,9 +3366,8 @@ CI_STATUS OEM_SetRefreshRate (CBIOS_ARGUMENTS *pCBiosArguments)
 
     SetVBERerurnStatus(VBEFunctionCallSuccessful, pCBiosArguments);
     
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Exit OEM_SetRefreshRate() return 0x%x== \n", VBEFunctionCallSuccessful);
+
     return ci_true;
 }
 
@@ -3453,9 +3424,7 @@ CI_STATUS OEM_VideoPOST (CBIOS_ARGUMENTS *pCBiosArguments)
     UCHAR *pucDDRII533Tbl = DDRII533Tbl;
     UCHAR *pucExtendRegs2 = ExtendRegs2;
 
-#if CBIOS_DEBUG
-    
-#endif
+    PRINTK(KERN_INFO "==Entry OEM_VideoPOST()== \n");
 
     
     btemp = InPort(RIO_VGA_ENABLE); 
@@ -3533,9 +3502,9 @@ CI_STATUS OEM_VideoPOST (CBIOS_ARGUMENTS *pCBiosArguments)
     
     SerialLoadTable(&pucExtendRegs2, 0, 0);
     
-#if CBIOS_DEBUG
-    
-#endif
+
+    PRINTK(KERN_INFO "==Exit OEM_VideoPOST()== \n");
+
     return ci_true;
 }
 
@@ -3563,22 +3532,22 @@ void ParseTable(char* pcKeyWord, UCHAR *from, UCHAR **pointer)
 
 CI_STATUS OEM_CINT10DataInit (CBIOS_ARGUMENTS *pCBiosArguments)
 {
-    printk(KERN_INFO "BIOS virtual = %x\n", (int)pCBiosArguments->reg.ex._ECX);
+    PRINTK(KERN_INFO "BIOS virtual = %x\n", (int)pCBiosArguments->reg.ex._ECX);
     
     ParseTable("PCFG", (UCHAR*)pCBiosArguments->reg.ex._ECX, (UCHAR**)(&pPortConfig));
-    printk(KERN_INFO "Port Config = %x\n", (int)pPortConfig);
+    PRINTK(KERN_INFO "Port Config = %x\n", (int)pPortConfig);
     
     ParseTable("VPIT", (UCHAR*)pCBiosArguments->reg.ex._ECX, (UCHAR**)(&pVESATable));
-    printk(KERN_INFO "VESA Table = %x\n", (int)pVESATable);
+    PRINTK(KERN_INFO "VESA Table = %x\n", (int)pVESATable);
     
     ParseTable("LCDTBL", (UCHAR*)pCBiosArguments->reg.ex._ECX, (UCHAR**)(&pLCDTable));
-    printk(KERN_INFO "LCD Table = %x\n", (int)pLCDTable);
+    PRINTK(KERN_INFO "LCD Table = %x\n", (int)pLCDTable);
 
     ParseTable("PCIR", (UCHAR*)pCBiosArguments->reg.ex._ECX, (UCHAR**)(&PCIDataStruct));
-    printk(KERN_INFO "PCI Data Struct = %x\n", (int)PCIDataStruct);
+    PRINTK(KERN_INFO "PCI Data Struct = %x\n", (int)PCIDataStruct);
 
     ParseTable("D1INIT", (UCHAR*)pCBiosArguments->reg.ex._ECX, (UCHAR**)(&Display1VESAModeInitRegs));
-    printk(KERN_INFO "Display1 VESA Mode Init Regs = %x\n", (int)																																																																																									Display1VESAModeInitRegs);
+    PRINTK(KERN_INFO "Display1 VESA Mode Init Regs = %x\n", (int)																																																																																									Display1VESAModeInitRegs);
 
     SetDeviceSupport();
 #if 0 
@@ -3595,13 +3564,11 @@ CI_STATUS OEM_CINT10DataInit (CBIOS_ARGUMENTS *pCBiosArguments)
 CI_STATUS CInt10(CBIOS_Extension *pCBIOSExtension)
 {
     CI_STATUS CInt10_Status = ci_false;
-#if CBIOS_DEBUG
-    
+
+    PRINTK(KERN_INFO "==Enter CInt10(_EAX = %x, _EBX = %x, _ECX = %x, _EDX = %x, _ESI = %x, _EDI = %x)==\n",
                    pCBIOSExtension->CBiosArguments.reg.ex._EAX, pCBIOSExtension->CBiosArguments.reg.ex._EBX,
                    pCBIOSExtension->CBiosArguments.reg.ex._ECX, pCBIOSExtension->CBiosArguments.reg.ex._EDX,
                    pCBIOSExtension->CBiosArguments.reg.ex._ESI, pCBIOSExtension->CBiosArguments.reg.ex._EDI);
-#endif
-
 
     
     Relocate_IOAddress = pCBIOSExtension->IOAddress;
@@ -3724,12 +3691,11 @@ CI_STATUS CInt10(CBIOS_Extension *pCBIOSExtension)
         default:
             break;
     }
-#if CBIOS_DEBUG
-    
+
+    PRINTK(KERN_INFO "==Exit CInt10(_EAX = %x, _EBX = %x, _ECX = %x, _EDX = %x, _ESI = %x, _EDI = %x)== \n",
                    pCBIOSExtension->CBiosArguments.reg.ex._EAX, pCBIOSExtension->CBiosArguments.reg.ex._EBX,
                    pCBIOSExtension->CBiosArguments.reg.ex._ECX, pCBIOSExtension->CBiosArguments.reg.ex._EDX,
                    pCBIOSExtension->CBiosArguments.reg.ex._ESI, pCBIOSExtension->CBiosArguments.reg.ex._EDI);
-#endif
     
     return CInt10_Status;
 } 

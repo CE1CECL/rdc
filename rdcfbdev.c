@@ -1,30 +1,38 @@
-/* 
+/*
  * Copyright (C) 2009 RDC Semiconductor Co.,Ltd
+ * All Rights Reserved.
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sub license, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial portions
+ * of the Software.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+ * IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+ * ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * For technical support : 
- *     <rdc_fb@rdc.com.tw>
+ *     <rdc_xorg@rdc.com.tw>
  */
-
+ 
 
 #include "rdcfb.h"
 
 #ifdef MODULE
 MODULE_AUTHOR("(c) 2010 Peter Chen rdc_fb@rdc.com.tw>");
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("fbdev driver V0.1 for RDC R3306");
+MODULE_DESCRIPTION("fbdev driver V0.0.1 for M2010/M2012");
 
 module_param(mode_option, charp, 0444);
 MODULE_PARM_DESC(mode_option, "Default video mode ('640x480-8@60', etc)");
@@ -66,16 +74,35 @@ static __inline__ char* get_opt_string(const char *opt, const char *name)
 void vWaitEngIdle(struct rdcfb_info *par)
 {
     u32  ulEngState, ulEngState2;
-    
-    do  
+
+    if(par->b2DEnabled)
     {
-        ulEngState = *((volatile u32*)(MMIOREG_ENG_STATUS));    
-        ulEngState2 = *((volatile u32*)(MMIOREG_WRITE_PTR));        
-    } while ((ulEngState & 0x80000000) || 
-            ((ulEngState&0x3ffff) != (ulEngState2&0x3ffff)));
-            
+        do  
+        {
+            ulEngState = *((volatile u32*)(MMIOREG_ENG_STATUS));    
+            ulEngState2 = *((volatile u32*)(MMIOREG_WRITE_PTR));        
+        } while ((ulEngState & 0x80000000) || 
+                ((ulEngState&0x3ffff) != (ulEngState2&0x3ffff)));
+    }
 }
 
+void vCRWaitEngIdle(struct rdcfb_info *par)
+{
+    u32 ulReadPointor, ulWritePointor, ulEngState;
+
+    if(par->b2DEnabled)
+    {
+        ulWritePointor = *((volatile u32*)(par->CMDQInfo.pjWritePort));
+        ulWritePointor &= 0x3ffff;
+    
+        do  
+        {
+            ulReadPointor = *((volatile u32*)(par->CMDQInfo.pjReadPort));
+            ulEngState = *((volatile u32*)(par->CMDQInfo.pjEngStatePort));
+        }
+        while ((ulEngState & BIT12) || (ulWritePointor != ulReadPointor));
+    }
+}
 void vEnable2D(struct fb_info *info)
 {
     struct rdcfb_info *par = (struct rdcfb_info *)info->par;
@@ -88,16 +115,41 @@ void vEnable2D(struct fb_info *info)
 
     if (!bInitCMDQInfo(info))
     {
-        vDisable2D(par);      
+        par->CMDQInfo.Disable2D(par);      
         return;
     }
         
     if (!bEnableCMDQ(par))
     {
-        vDisable2D(par);      
+        par->CMDQInfo.Disable2D(par);      
         return;
     }
 }
+
+void vCREnable2D(struct fb_info *info)
+{
+    struct rdcfb_info *par = (struct rdcfb_info *)info->par;
+
+    SetIndexRegMask(COLOR_CRTC_INDEX, 0xA4, 0xFE, 0x01);        
+
+    SetIndexRegMask(COLOR_CRTC_INDEX, 0xA3, ~0x20, 0x20);           
+
+    writel(readl(MMIOREG_1ST_FLIP)|0x80000000, MMIOREG_1ST_FLIP); 
+
+    if (!bCRInitCMDQInfo(info))
+    {
+        vCRDisable2D(par);      
+        return;
+    }
+        
+    if (!bCREnableCMDQ(par))
+    {
+        vCRDisable2D(par);      
+        return;
+    }
+    par->b2DEnabled = true; 
+}
+
 
 void vDisable2D(struct rdcfb_info *par)
 {
@@ -108,6 +160,19 @@ void vDisable2D(struct rdcfb_info *par)
     SetIndexRegMask(COLOR_CRTC_INDEX, 0xA3, ~0x20, 0x00);       
 
     writel(readl(MMIOREG_1ST_FLIP)&(~0x80000000), MMIOREG_1ST_FLIP); 
+}
+
+void vCRDisable2D(struct rdcfb_info *par)
+{
+    vCRWaitEngIdle(par);
+    
+    SetIndexRegMask(COLOR_CRTC_INDEX, 0xA4, 0xFE, 0x00);        
+
+    SetIndexRegMask(COLOR_CRTC_INDEX, 0xA3, ~0x20, 0x00);       
+
+    writel(readl(MMIOREG_1ST_FLIP)&(~0x80000000), MMIOREG_1ST_FLIP); 
+
+    par->b2DEnabled = false;
 }
 
 
@@ -132,6 +197,34 @@ bool bInitCMDQInfo(struct fb_info *info)
     {        
         par->CMDQInfo.ulCMDQType = VM_CMD_MMIO;        
     }
+       
+    return true;
+}
+
+bool bCRInitCMDQInfo(struct fb_info *info)
+{
+    struct rdcfb_info *par = (struct rdcfb_info *)info->par;
+
+    par->CMDQInfo.pjCmdQCtrlPort    = CR_CTRL; 
+    par->CMDQInfo.pjCmdQBasePort    = CR_BUFFER_START; 
+    par->CMDQInfo.pjWritePort       = CR_BUFFER_WRITEPORT;
+    par->CMDQInfo.pjReadPort        = CR_BUFFER_READPORT;
+    par->CMDQInfo.pjCmdQEndPort     = CR_BUFFER_END; 
+    par->CMDQInfo.pjEngStatePort    = CR_ENG_STATUS;
+
+    
+    if (!mmio2d) 
+    {
+        par->CMDQInfo.ulCMDQType = VM_CMD_QUEUE;    
+        par->CMDQInfo.pjCMDQVirtualAddr = info->screen_base + par->CMDQInfo.ulCMDQOffsetAddr;
+        par->CMDQInfo.ulCurCMDQueueLen = par->CMDQInfo.ulCMDQSize - CMD_QUEUE_GUARD_BAND;
+        par->CMDQInfo.ulCMDQMask = par->CMDQInfo.ulCMDQSize - 1 ; 
+    }
+    else if (mmio2d)
+    {        
+        par->CMDQInfo.ulCMDQType = VM_CMD_MMIO;        
+    }
+
        
     return true;
 }
@@ -193,6 +286,41 @@ bool bEnableCMDQ(struct rdcfb_info *par)
 
     return true;
 }
+
+bool bCREnableCMDQ(struct rdcfb_info *par)
+{
+    ULONG ulVMCmdQCtrlPort = 0;
+    
+    vCRWaitEngIdle(par);  
+
+    
+    ulVMCmdQCtrlPort = CRCTRL_ENABLE | (CRCTRL_THRESHOLD << 8);
+
+    
+    switch (par->CMDQInfo.ulCMDQType)
+    {
+        case VM_CMD_QUEUE:
+            *(ULONG *) (par->CMDQInfo.pjCmdQBasePort) = par->CMDQInfo.ulCMDQOffsetAddr;
+            *(ULONG *) (par->CMDQInfo.pjCmdQEndPort) = par->CMDQInfo.ulCMDQOffsetAddr + DEFAULT_CMDQ_SIZE - 8;
+            *(ULONG *) (par->CMDQInfo.pjCmdQCtrlPort) = ulVMCmdQCtrlPort;
+
+            par->CMDQInfo.ulWritePointer = *(ULONG *) (par->CMDQInfo.pjWritePort) << 3;                 
+            break;
+            
+        case VM_CMD_MMIO:
+            ulVMCmdQCtrlPort &= ~(CRCTRL_ENABLE);
+
+            *(ULONG *) (par->CMDQInfo.pjCmdQCtrlPort) = ulVMCmdQCtrlPort;
+            break;
+            
+        default:
+            return false;
+            break;
+    }
+
+    return true;
+}
+
 
 u32 query_vesa_mode_serial(CBIOS_Extension *pCBiosExtension, u16 u16serial_num)
 {
@@ -367,16 +495,18 @@ u8 *pjRequestCMDQ(struct rdcfb_info *par, u32 ulDataLen)
 
 static int rdcfb_sync(struct fb_info *info)
 {
-    
+    struct rdcfb_info *par = (struct rdcfb_info *)info->par;
+
+    PRINTK(KERN_INFO "rdcfb: rdcfb_sync()\n");
 
     
-    vWaitEngIdle((struct rdcfb_info *)info->par);
+    par->CMDQInfo.WaitEngIdle(par);
     return 0;
 }
 
 static void rdcfb_imageblit(struct fb_info *info, const struct fb_image *image)
 {
-    
+    PRINTK(KERN_INFO "rdcfb: imageblit(dx=%d, dy=%d, w=%d, h=%d, fg=0x%08x, bg=0x%08x, depth=%d\n", image->dx,image->dy, image->width,image->height,image->fg_color,image->bg_color,image->depth);
     cfb_imageblit(info, image);
 }
 
@@ -390,7 +520,7 @@ static void rdcfb_copyarea(struct fb_info *info, const struct fb_copyarea *area)
     u32 cmdreg;
     struct rdcfb_info *par = (struct rdcfb_info *)info->par;
 
-    printk(KERN_INFO "rdcfb: copyarea(dx=%d, dy=%d, w=%d, h=%d, sx=%d, sy=%d\n", area->dx,area->dy, area->width,area->height,area->sx,area->sy);
+    PRINTK(KERN_INFO "rdcfb: copyarea(dx=%d, dy=%d, w=%d, h=%d, sx=%d, sy=%d\n", area->dx,area->dy, area->width,area->height,area->sx,area->sy);
 
     if (!width || !height)
         return;
@@ -454,7 +584,7 @@ static void rdcfb_copyarea(struct fb_info *info, const struct fb_copyarea *area)
     else
     {
         
-        vWaitEngIdle(par);
+        par->CMDQInfo.WaitEngIdle(par);
 
         
         writel(0x0, MMIOREG_SRC_BASE);
@@ -493,7 +623,7 @@ static void rdcfb_iplan_fillrect(struct fb_info *info, const struct fb_fillrect 
     PKT_SC  *pSingleCMD;
     u32     cmdreg;
 
-    
+    PRINTK(KERN_INFO "rdcfb: rdcfb_iplan_fillrect()\n");
 
     if (info->var.bits_per_pixel == 8)
         dwColorDepth = 0x00;
@@ -551,31 +681,31 @@ static void rdcfb_iplan_fillrect(struct fb_info *info, const struct fb_fillrect 
     else
     {
         
-        vWaitEngIdle(par);
+        par->CMDQInfo.WaitEngIdle(par);
 
         writel(dstbase, MMIOREG_DST_BASE);
-        
+        PRINTK(KERN_INFO " *MMIOREG_DST_BASE = 0x%08x\n", info->var.xoffset * info->var.bits_per_pixel + info->var.yoffset * info->fix.line_length);
 
         writel((info->fix.line_length << 16) | (dwDstHeight & 0xFFFF), MMIOREG_DST_PITCH);
-        
+        PRINTK(KERN_INFO " *MMIOREG_DST_PITCH = 0x%08x\n", ((info->fix.line_length) << 16) | (dwDstHeight & 0xFFFF));
 
         writel((rect->dx << 16) | (rect->dy & 0xFFFF), MMIOREG_DST_XY);
-        
+        PRINTK(KERN_INFO " *MMIOREG_DST_XY = 0x%08x\n", ((rect->dx << 16) | (rect->dy & 0xFFFF)));
 
         writel((rect->width << 16) | (rect->height & 0xFFFF), MMIOREG_RECT_XY);
-        
+        PRINTK(KERN_INFO " *MMIOREG_RECT_XY = 0x%08x\n", ((rect->width << 16) | (rect->height & 0xFFFF)));
 
         writel(col, MMIOREG_FG);
-        
+        PRINTK(KERN_INFO " *MMIOREG_FG = 0x%08x\n", col);
 
         writel(cmdreg, MMIOREG_CMD);                                          
-        
+        PRINTK(KERN_INFO " *MMIOREG_CMD = 0x%08x\n", cmdreg);
     }
 }
 
 static void rdcfb_fillrect(struct fb_info *info, const struct fb_fillrect *rect)
 {
-    printk(KERN_INFO "rdcfb: fillrect(dx=%d, dy=%d, w=%d, h=%d, color=0x%08x, rop=0x%08x\n", rect->dx,rect->dy, rect->width,rect->height,rect->color,rect->rop);
+    PRINTK(KERN_INFO "rdcfb: fillrect(dx=%d, dy=%d, w=%d, h=%d, color=0x%08x, rop=0x%08x\n", rect->dx,rect->dy, rect->width,rect->height,rect->color,rect->rop);
 
     
     if (info->var.bits_per_pixel == 8 ||
@@ -594,7 +724,7 @@ static void rdcfb_fillrect(struct fb_info *info, const struct fb_fillrect *rect)
 
 static int rdcfb_open(struct fb_info *info, int user)
 {
-    printk(KERN_INFO "rdcfb: rdcfb_open()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_open()\n");
 
     return 0;
 }
@@ -603,7 +733,7 @@ static int rdcfb_open(struct fb_info *info, int user)
 
 static int rdcfb_release(struct fb_info *info, int user)
 {
-    printk(KERN_INFO "rdcfb: rdcfb_release()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_release()\n");
 
     return 0;
 }
@@ -620,12 +750,12 @@ static int rdcfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
     CBIOS_Extension CBiosExtension;
     CBIOS_ARGUMENTS *pCBiosArguments = &CBiosExtension.CBiosArguments;
 
-    printk(KERN_INFO "rdcfb: rdcfb_check_var()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_check_var()\n");
 
-    
-    
-    
-    
+    PRINTK(KERN_INFO "  var->xres = %d\n", var->xres);
+    PRINTK(KERN_INFO "  var->yres = %d\n", var->yres);
+    PRINTK(KERN_INFO "  var->bits_per_pixel = %d\n", var->bits_per_pixel);
+    PRINTK(KERN_INFO "  var->pixclock = %d\n", var->pixclock);
     
     CBiosExtension.IOAddress = (USHORT)(par->usrio);
     CBiosExtension.VideoVirtualAddress = (ULONG)(info->screen_base);
@@ -647,16 +777,16 @@ static int rdcfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 if(0)
 {
     var_h_total = var->xres + var->left_margin + var->hsync_len + var->right_margin;
-    
+    PRINTK(KERN_INFO "  var_h_total = %d\n", var_h_total);
     var_v_total = var->yres + var->upper_margin + var->vsync_len + var->lower_margin;
-    
+    PRINTK(KERN_INFO "  var_v_total = %d\n", var_v_total);
     lrefresh_rate = (long)(((((1000000000ul / (unsigned long)var->pixclock) * 1000ul) / (unsigned long)var_h_total) * 1000ul) / (unsigned long)var_v_total);
 }
 else
 {
     lrefresh_rate = 60000;
 }
-    printk(KERN_INFO "  lrefresh_rate = %ld\n", lrefresh_rate);
+    PRINTK(KERN_INFO "  lrefresh_rate = %ld\n", lrefresh_rate);
 
     
     do {
@@ -666,10 +796,10 @@ else
 
         CInt10(&CBiosExtension);
 
-        
-        
-        
-        
+        PRINTK(KERN_INFO "  pCBiosArguments->reg.ex._EDX & 0x0000FFFF(x) = %d\n", (int)pCBiosArguments->reg.ex._EDX & 0x0000FFFF);
+        PRINTK(KERN_INFO "  pCBiosArguments->reg.ex._EDX >> 16(y) = %d\n", (int)pCBiosArguments->reg.ex._EDX >> 16);
+        PRINTK(KERN_INFO "  (__u32)pCBiosArguments->reg.lh.CL(bpp) = %d\n", (__u32)pCBiosArguments->reg.lh.CL);
+        PRINTK(KERN_INFO "  abs(lrefresh_rate - rdcrefresh_index[pCBiosArguments->reg.lh.CH]) = %d\n", abs(lrefresh_rate - rdcrefresh_index[pCBiosArguments->reg.lh.CH]));
         
         
         if ((var->xres == (pCBiosArguments->reg.ex._EDX & 0x0000FFFF)) &&
@@ -679,7 +809,7 @@ else
         {
             par->usvar_mode_num = pCBiosArguments->reg.x.BX;
             par->ucvar_rrate_index = pCBiosArguments->reg.lh.CH;
-            printk(KERN_INFO "  find match VESA mode 0x%x\n", par->usvar_mode_num);
+            PRINTK(KERN_INFO "  find match VESA mode 0x%x\n", par->usvar_mode_num);
             break;
         }
         usserial_num++;
@@ -703,7 +833,7 @@ else
             {
                 par->usvar_mode_num = pCBiosArguments->reg.x.BX;
                 par->ucvar_rrate_index = pCBiosArguments->reg.lh.CH;
-                printk(KERN_INFO "  find match LCD mode 0x%x\n", par->usvar_mode_num);
+                PRINTK(KERN_INFO "  find match LCD mode 0x%x\n", par->usvar_mode_num);
                 break;
             }
             uccolor_depth++;
@@ -712,7 +842,7 @@ else
 
     if (pCBiosArguments->reg.x.AX != VBEFunctionCallSuccessful)
     {
-        printk(KERN_INFO "  return -EINVAL\n");
+        PRINTK(KERN_INFO "  return -EINVAL\n");
         return -EINVAL;
     }
     
@@ -722,10 +852,10 @@ else
     
     
     
-    
-    
-    
-    
+    PRINTK(KERN_INFO "  var->xres = %d\n", var->xres);
+    PRINTK(KERN_INFO "  var->xres_virtual = %d\n", var->xres_virtual);
+    PRINTK(KERN_INFO "  var->yres = %d\n", var->yres);
+    PRINTK(KERN_INFO "  var->yres_virtual = %d\n", var->yres_virtual);
 
     if (var->xres > var->xres_virtual)
     {
@@ -736,8 +866,8 @@ else
     if (var->yres > var->yres_virtual)
         var->yres_virtual = var->yres;
 
-    
-    
+    PRINTK(KERN_INFO "  var->xres_virtual = %d\n", var->xres_virtual);
+    PRINTK(KERN_INFO "  var->yres_virtual = %d\n", var->yres_virtual);
 
     switch (var->bits_per_pixel)
     {
@@ -787,7 +917,7 @@ else
     var->red.msb_right = var->green.msb_right = var->blue.msb_right =
               var->transp.msb_right = 0;
 
-    printk(KERN_INFO " rdcfb_check_var() return 0\n");
+    PRINTK(KERN_INFO " rdcfb_check_var() return 0\n");
     return 0;
 }
 
@@ -800,16 +930,16 @@ static int rdcfb_set_par(struct fb_info *info)
     struct rdcfb_info           *par = (struct rdcfb_info *)info->par;
     CI_STATUS                   status;
 
-    printk(KERN_INFO "rdcfb: rdcfb_set_par()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_set_par()\n");
 
     CBiosExtension.IOAddress = (USHORT)(par->usrio);
     CBiosExtension.VideoVirtualAddress = (ULONG)(info->screen_base);
 
-    printk(KERN_INFO "  par->usvar_mode_num = 0x%x\n", par->usvar_mode_num);
+    PRINTK(KERN_INFO "  par->usvar_mode_num = 0x%x\n", par->usvar_mode_num);
     
 
     
-    vDisable2D(par);
+    par->CMDQInfo.Disable2D(par);
     
     
     pCBiosArguments->reg.x.AX = OEMFunction;
@@ -825,7 +955,7 @@ static int rdcfb_set_par(struct fb_info *info)
     
     if ((status == ci_false) || (pCBiosArguments->reg.x.AX != VBEFunctionCallSuccessful))
     {
-        printk(KERN_INFO " rdcfb_set_par() return -EINVAL\n");
+        PRINTK(KERN_INFO " rdcfb_set_par() return -EINVAL\n");
         return -EINVAL;
     }
 
@@ -840,7 +970,7 @@ static int rdcfb_set_par(struct fb_info *info)
     info->fix.line_length = (info->var.xres_virtual * (info->var.bits_per_pixel >> 3) + 7) & ~7;
 
     
-    vEnable2D(info);
+    par->CMDQInfo.Enable2D(info);
     
     
 
@@ -860,7 +990,7 @@ static int rdcfb_set_par(struct fb_info *info)
 
     }
 
-    printk(KERN_INFO " rdcfb_set_par() return 0\n");
+    PRINTK(KERN_INFO " rdcfb_set_par() return 0\n");
 
     return 0;
 }
@@ -876,7 +1006,7 @@ static int rdcfb_setcolreg(u_int regno, u_int red, u_int green, u_int blue,
     u32                 LUTformat;
     struct rdcfb_info   *par = (struct rdcfb_info *)info->par;
 
-    
+    PRINTK(KERN_INFO "rdcfb: rdcfb_setcolreg(0x%x, 0x%x, 0x%x, 0x%x, 0x%x)\n", regno, red, green, blue, transp);
 
     CBiosExtension.IOAddress = (USHORT)(par->usrio);
     CBiosExtension.VideoVirtualAddress = (ULONG)(info->screen_base);
@@ -889,7 +1019,7 @@ static int rdcfb_setcolreg(u_int regno, u_int red, u_int green, u_int blue,
 
     if (pCBiosArguments->reg.x.AX != VBEFunctionCallSuccessful)
     {
-        printk(KERN_INFO "    pCBiosArguments->reg.x.AX(=0x%x) != VBEFunctionCallSuccessful\n", pCBiosArguments->reg.x.AX);
+        PRINTK(KERN_INFO "    pCBiosArguments->reg.x.AX(=0x%x) != VBEFunctionCallSuccessful\n", pCBiosArguments->reg.x.AX);
         return -EINVAL;
     }
 
@@ -961,7 +1091,7 @@ static int rdcfb_setcolreg(u_int regno, u_int red, u_int green, u_int blue,
         CInt10(&CBiosExtension);
     }
 
-    
+    PRINTK(KERN_INFO " rdcfb_setcolreg() return 0\n");    
     
     return 0;
 }
@@ -974,7 +1104,7 @@ static int rdcfb_blank(int blank_mode, struct fb_info *info)
     CBIOS_ARGUMENTS     *pcbios_arguments = &CBiosExtension.CBiosArguments;
     struct rdcfb_info   *par = (struct rdcfb_info *)info->par;
     
-    printk(KERN_INFO "rdcfb: rdcfb_blank(blank_mode = %d)\n", blank_mode);
+    PRINTK(KERN_INFO "rdcfb: rdcfb_blank(blank_mode = %d)\n", blank_mode);
 
     CBiosExtension.IOAddress = (USHORT)(par->usrio);
     CBiosExtension.VideoVirtualAddress = (ULONG)(info->screen_base);
@@ -986,23 +1116,23 @@ static int rdcfb_blank(int blank_mode, struct fb_info *info)
     switch (blank_mode)
     {
         case FB_BLANK_UNBLANK:
-            printk(KERN_INFO "  FB_BLANK_UNBLANK");
+            PRINTK(KERN_INFO "  FB_BLANK_UNBLANK");
             pcbios_arguments->reg.lh.DL = DPMS__ON;
             break;
         case FB_BLANK_NORMAL:
-            printk(KERN_INFO "  FB_BLANK_NORMAL");
+            PRINTK(KERN_INFO "  FB_BLANK_NORMAL");
             pcbios_arguments->reg.lh.DL = DPMS__ON;
             break;
         case FB_BLANK_HSYNC_SUSPEND:
-            printk(KERN_INFO "  FB_BLANK_HSYNC_SUSPEND");
+            PRINTK(KERN_INFO "  FB_BLANK_HSYNC_SUSPEND");
             pcbios_arguments->reg.lh.DL = DPMS__STANDBY;
             break;
         case FB_BLANK_VSYNC_SUSPEND:
-            printk(KERN_INFO "  FB_BLANK_VSYNC_SUSPEND");
+            PRINTK(KERN_INFO "  FB_BLANK_VSYNC_SUSPEND");
             pcbios_arguments->reg.lh.DL = DPMS__SUSPEND;
             break;
         case FB_BLANK_POWERDOWN:
-            printk(KERN_INFO "  FB_BLANK_VSYNC_SUSPEND");
+            PRINTK(KERN_INFO "  FB_BLANK_VSYNC_SUSPEND");
             pcbios_arguments->reg.lh.DL = DPMS__OFF;
             break;
     }
@@ -1028,7 +1158,7 @@ static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info
     unsigned long       ul1stFlippingCmdReg;
     struct rdcfb_info   *par = (struct rdcfb_info *) info->par;
     
-    printk(KERN_INFO "rdcfb_pan_display(var->xoffset = %d, var->yoffset = %d)\n", var->xoffset, var->yoffset);
+    PRINTK(KERN_INFO "rdcfb_pan_display(var->xoffset = %d, var->yoffset = %d)\n", var->xoffset, var->yoffset);
 
     offset = (var->yoffset * ((var->xres_virtual * (var->bits_per_pixel >>3) +7) & (~7))) +
              var->xoffset * (var->bits_per_pixel >> 3);
@@ -1041,7 +1171,7 @@ static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info
 
     *(ULONG *)MMIOREG_1ST_FLIP = ul1stFlippingCmdReg;
 
-    
+    PRINTK(KERN_INFO " rdcfb_pan_display() return 0\n");
     
     return 0;
 }
@@ -1049,7 +1179,7 @@ static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info
 
 static int __devinit rdc_identification(int chip)
 {
-    printk(KERN_INFO "rdcfb: rdc_identification()\n");
+    PRINTK(KERN_INFO "rdcfb: rdc_identification()\n");
     return CHIP_UNKNOWN;
 }
 
@@ -1059,7 +1189,7 @@ static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
     int                 i;
     struct list_head    *pos;
     struct fb_modelist  *modelist;
-    printk("  rdcfb_set_fbinfo()\n");
+    PRINTK("  rdcfb_set_fbinfo()\n");
 
     info->flags = FBINFO_DEFAULT
         | FBINFO_HWACCEL_IMAGEBLIT
@@ -1073,7 +1203,7 @@ static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
     for(i = 0, pos=&info->modelist; i<34; i++, pos = pos->next)
     {
     modelist = (struct fb_modelist*)pos;
-    printk("%02d: %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n",
+    PRINTK("%02d: %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n",
                i,
                modelist->mode.name,
                modelist->mode.refresh,
@@ -1127,7 +1257,7 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
 //    int                 i;
     u16                 cmd;
 
-    printk(KERN_INFO "rdcfb: rdc_pci_probe()\n");
+    PRINTK(KERN_INFO "rdcfb: rdc_pci_probe()\n");
 
     
     if (! svga_primary_device(dev)) {
@@ -1211,11 +1341,11 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
     {
         if (par->bios_virt = ioremap(0xC0000, BIOS_ROM_SIZE))
         {                                                                                                                                                                                                                                                                                                                                    
-            printk (KERN_INFO " par->bios_virt = 0x%08x\n", (int)par->bios_virt);
+            PRINTK (KERN_INFO " par->bios_virt = 0x%08x\n", (int)par->bios_virt);
             par->u32ROMType = 1;
             if (!((*(u16*)par->bios_virt == 0xAA55) && (*(u16*)(par->bios_virt+0x40) == PCI_VENDOR_RDC)))
             {
-                printk (KERN_INFO " Not RDC VBIOS\n");
+                PRINTK (KERN_INFO " Not RDC VBIOS\n");
                 pci_iounmap(dev, par->bios_virt);
                 par->bios_virt = NULL;
                 par->u32ROMType = 0;
@@ -1226,7 +1356,7 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
 
     
     par->usrio = pci_resource_start(dev, 2);
-    printk(KERN_INFO "  par->usrio = 0x%x\n", par->usrio);
+    PRINTK(KERN_INFO "  par->usrio = 0x%x\n", par->usrio);
 
     
     CBiosExtension.IOAddress = (USHORT)(par->usrio);
@@ -1241,6 +1371,18 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
     par->CMDQInfo.ulCMDQOffsetAddr = info->fix.smem_len;
     par->CMDQInfo.ulCMDQType = VM_CMD_QUEUE;
 
+    if (1)//(par->ENGCaps & ENG_CAP_CR_SUPPORT)
+    {
+        par->CMDQInfo.Disable2D = vCRDisable2D;
+        par->CMDQInfo.Enable2D = vCREnable2D ;
+        par->CMDQInfo.WaitEngIdle = vCRWaitEngIdle;
+    }
+    else
+    {
+        par->CMDQInfo.Disable2D = vDisable2D;
+        par->CMDQInfo.Enable2D = vEnable2D;
+        par->CMDQInfo.WaitEngIdle = vWaitEngIdle;
+    }
 
     par->chip = id->driver_data & CHIP_MASK;
     par->rev = 0;
@@ -1255,7 +1397,7 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
     CInt10(&CBiosExtension);
 
     par->DeviceInfo.ucDeviceID = par->DeviceInfo.ucNewDeviceID = (u8)((pCBiosArguments->reg.ex._EBX & 0xf0000) >>16);
-    printk(KERN_INFO "  pCBiosArguments->reg.ex._EBX = 0x%x\n", pCBiosArguments->reg.ex._EBX);
+    PRINTK(KERN_INFO "  pCBiosArguments->reg.ex._EBX = 0x%x\n", pCBiosArguments->reg.ex._EBX);
     par->DeviceInfo.ucDisplayPath = DISP1;
 
     
@@ -1282,17 +1424,17 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
         goto err_reg_fb;
     }
 
-    printk(KERN_INFO "rdcfb: fb%d, %s on %s, %d MB RAM\n", info->node, info->fix.id,
+    PRINTK(KERN_INFO "rdcfb: fb%d, %s on %s, %d MB RAM\n", info->node, info->fix.id,
          pci_name(dev), info->fix.smem_len >> 20);
 
     if (par->chip == CHIP_UNKNOWN)
-        printk(KERN_INFO "rdcfb: fb%d, unknown chip\n",    info->node);
+        PRINTK(KERN_INFO "rdcfb: fb%d, unknown chip\n",    info->node);
 
     
     pci_set_drvdata(dev, info);
 
 #ifdef CONFIG_MTRR
-    printk(KERN_INFO "rdcfb: CONFIG_MTRR is defined\n");
+    PRINTK(KERN_INFO "rdcfb: CONFIG_MTRR is defined\n");
 
     if (mtrr) {
         par->mtrr_reg = -1;
@@ -1331,14 +1473,14 @@ err_alloc_pixmap:
 
 static void __devexit rdc_pci_remove(struct pci_dev *dev)
 {
-    printk(KERN_INFO "rdcfb: rdc_pci_remove()\n");
+    PRINTK(KERN_INFO "rdcfb: rdc_pci_remove()\n");
 }
 
 
 
 static int rdc_pci_suspend(struct pci_dev* dev, pm_message_t state)
 {
-    printk(KERN_INFO "rdcfb: rdc_pci_suspend()\n");
+    PRINTK(KERN_INFO "rdcfb: rdc_pci_suspend()\n");
     return 0;
 }
 
@@ -1347,7 +1489,7 @@ static int rdc_pci_suspend(struct pci_dev* dev, pm_message_t state)
 
 static int rdc_pci_resume(struct pci_dev* dev)
 {
-    printk(KERN_INFO "rdcfb: rdc_pci_resume()\n");
+    PRINTK(KERN_INFO "rdcfb: rdc_pci_resume()\n");
     return 0;
 }
 
@@ -1365,7 +1507,7 @@ static int  __init rdcfb_setup(char *options)
     if (!options || !*options)
         return 0;
 
-    printk(KERN_INFO "rdcfb: opetions = %s\n", options);
+    PRINTK(KERN_INFO "rdcfb: opetions = %s\n", options);
     
     while ((opt = strsep(&options, ",")) != NULL) {
 
@@ -1389,7 +1531,7 @@ static int  __init rdcfb_setup(char *options)
 
 static void __exit rdcfb_cleanup(void)
 {
-    printk(KERN_INFO "rdcfb: rdcfb_cleanup()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_cleanup()\n");
     pci_unregister_driver(&rdcfb_pci_driver);
 }
 
@@ -1404,7 +1546,7 @@ static int __init rdcfb_init(void)
         return -ENODEV;
     rdcfb_setup(option);
 #endif
-    printk(KERN_INFO "rdcfb: rdcfb_init()\n");
+    PRINTK(KERN_INFO "rdcfb: rdcfb_init()\n");
 
     return pci_register_driver(&rdcfb_pci_driver);
 }

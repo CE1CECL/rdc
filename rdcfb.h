@@ -1,23 +1,31 @@
-/* 
+/*
  * Copyright (C) 2009 RDC Semiconductor Co.,Ltd
+ * All Rights Reserved.
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sub license, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial portions
+ * of the Software.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+ * IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+ * ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * For technical support : 
- *     <rdc_fb@rdc.com.tw>
+ *     <rdc_xorg@rdc.com.tw>
  */
-#include <linux/module.h>
+ #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/errno.h>
 #include <linux/string.h>
@@ -37,6 +45,14 @@
 
 #include "typedef.h"
 #include "CInt10.h"
+
+#define     RDCFB_DEBUG             0
+
+#if RDCFB_DEBUG
+    #define PRINTK(fmt, args...)    printk(fmt, ##args)
+#else
+    #define PRINTK(fmt, args...)
+#endif
 
 
 #define MASK_1ST_FLIP_BASE          0x0FFFFFF8
@@ -67,10 +83,32 @@
 
 #define MMIOREG_PAT         (par->mmio_virt + 0x8100)    
 
+
+#define CR_CTRL                     (par->mmio_virt + 0x400)
+#define CRCTRL_ENABLE               BIT0
+#define CRCTRL_RESET                BIT1
+#define CRCTRL_VPOSTMMIO            BIT2
+#define CRCTRL_DMAMMIO              BIT3
+#define CRCTRL_VDISPMMIO            BIT4
+#define CRCTRL_READPORT_DATABACK    BIT7
+#define CRCTRL_THRESHOLD            0x20
+#define CR_BUFFER_START             (par->mmio_virt + 0x404)
+#define CR_BUFFER_WRITEPORT         (par->mmio_virt + 0x408)
+#define CR_BUFFER_READPORT          (par->mmio_virt + 0x40C)
+#define CR_BUFFER_END               (par->mmio_virt + 0x410)
+#define CR_ENG_STATUS               (par->mmio_virt + 0x414)
+#define CRENG_CRRESET               BIT11
+#define CRENG_2DIDLE                BIT12
+#define CRENG_DMAIDLE               BIT13
+#define CRENG_VPOSTIDEL             BIT14
+#define CRENG_CRIDLE                BIT15
+
+
 #define PCI_VENDOR_RDC      0x17F3
 
 #define CHIP_UNKNOWN        0x00
 #define CHIP_M2010          0x01
+#define CHIP_M2012          0x02
 
 #define CHIP_MASK           0xFF
 #define CHIP_UNDECIDED_FLAG 0x80
@@ -143,9 +181,11 @@ typedef struct {
     u32     ulCMDQOffsetAddr;
     u8      *pjCMDQVirtualAddr;
     
+    u8      *pjCmdQCtrlPort;    
     u8      *pjCmdQBasePort;
     u8      *pjWritePort;
     u8      *pjReadPort;
+    u8      *pjCmdQEndPort;     
     u8      *pjEngStatePort;
           
     u32     ulCMDQMask;
@@ -155,6 +195,11 @@ typedef struct {
     u32     ulReadPointer;
     
     u32     ulReadPointer_OK;       
+
+    void (*Disable2D)(struct rdcfb_info *par);
+    void (*Enable2D)(struct fb_info *info);
+    void (*WaitEngIdle)(struct fb_info *info);
+
     
 } CMDQINFO, *PCMDQINFO;
 
@@ -196,6 +241,7 @@ struct rdcfb_info {
     unsigned short  usvar_mode_num;
     unsigned char   ucvar_rrate_index;
     CMDQINFO        CMDQInfo;
+    bool            b2DEnabled;
     struct fb_videomode *modedb;
     int modedb_cnt;
 
@@ -206,10 +252,15 @@ struct rdcfb_info {
 
 
 void vEnable2D(struct fb_info *info);
+void vCREnable2D(struct fb_info *info);
 void vDisable2D(struct rdcfb_info *par);
+void vCRDisable2D(struct rdcfb_info *par);
 void vWaitEngIdle(struct rdcfb_info *par);
+void vCRWaitEngIdle(struct rdcfb_info *par);
 bool bInitCMDQInfo(struct fb_info *info);
+bool bCRInitCMDQInfo(struct fb_info *info);
 bool bEnableCMDQ(struct rdcfb_info *par);
+bool bCREnableCMDQ(struct rdcfb_info *par);
 u8 *pjRequestCMDQ(struct rdcfb_info *par, u32 ulDataLen);
 static void rdcfb_imageblit(struct fb_info *info, const struct fb_image *image);
 static void rdcfb_copyarea(struct fb_info *info, const struct fb_copyarea *area);
@@ -341,7 +392,7 @@ static int __init rdcfb_init(void);
 
 
 
-static const char * const rdc_names[] = {"RDC Unknown", "RDC M2010"};
+static const char * const rdc_names[] = {"RDC Unknown", "RDC M2010", "RDC M2012"};
 
 
 
@@ -376,6 +427,7 @@ static bool mmio2d __devinitdata = false;
 
 static struct pci_device_id rdc_devices[] __devinitdata = {
     {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2010), .driver_data = CHIP_M2010},
+    {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2012), .driver_data = CHIP_M2012},
     {0, 0, 0, 0, 0, 0, 0}
 };
 
@@ -391,7 +443,7 @@ static struct fb_ops rdcfb_ops = {
     .fb_fillrect    = rdcfb_fillrect,
     .fb_copyarea    = rdcfb_copyarea,
     .fb_imageblit    = rdcfb_imageblit,
-    .fb_get_caps    = svga_get_caps,
+    .fb_get_caps    = NULL, 
     .fb_sync        = rdcfb_sync
 };
 
