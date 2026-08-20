@@ -291,6 +291,9 @@ typedef enum _rdcbool
 #define MinFCKVCO9003A              350000
 #define MaxFCKVCO9001A              1600000
 #define MinFCKVCO9001A              833000
+#define MaxFCKVCO4002A              805000
+#define MinFCKVCO4002A              350000
+
 
 
 #define DPMS__ON                     0
@@ -470,6 +473,7 @@ typedef struct _REG_PACKAGE {
 #define    BITS     BIT7
 #endif
 
+#define MAX_SUPPORT_CLOCK   300000000 
 
 typedef struct _PLL_Info {
     UCHAR NS;

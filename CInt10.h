@@ -24,9 +24,9 @@
 #define     CBIOS_DEBUG             0
 
 #if CBIOS_DEBUG
-    #define PRINTK(fmt, args...)    printk(fmt, ##args)
+    #define CPRINTK(fmt, args...)    printk(fmt, ##args)
 #else
-    #define PRINTK(fmt, args...)
+    #define CPRINTK(fmt, args...)
 #endif
 
 

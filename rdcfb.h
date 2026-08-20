@@ -38,16 +38,34 @@
 #include "typedef.h"
 #include "CInt10.h"
 
-#define     RDCFB_DEBUG             0
+#define     RDCFB_FUNENTRY             0
+#define     RDCFB_DRAWINFO             0
+#define     RDCFB_DETAILINFO           0
 
-#if RDCFB_DEBUG
-    #define PRINTK(fmt, args...)    printk(fmt, ##args)
+
+
+#if RDCFB_FUNENTRY
+    #define ENTRYPRINT(fmt, args...)   printk(fmt, ##args)
 #else
-    #define PRINTK(fmt, args...)
+    #define ENTRYPRINT(fmt, args...)
+#endif
+
+#if RDCFB_DRAWINFO
+    #define DRAWPRINT(fmt, args...)    printk(fmt, ##args)
+#else
+    #define DRAWPRINT(fmt, args...)
+#endif
+
+#if RDCFB_DETAILINFO
+    #define DETAILPRINT(fmt, args...)    printk(fmt, ##args)
+#else
+    #define DETAILPRINT(fmt, args...)
 #endif
 
 
+
 #define MASK_1ST_FLIP_BASE          0x0FFFFFF8
+#define BIOS_ROM_PATH_FILE "/root/RDCVBIOS.ROM"
 
   
 
@@ -101,6 +119,8 @@
 #define CHIP_UNKNOWN        0x00
 #define CHIP_M2010          0x01
 #define CHIP_M2012          0x02
+#define CHIP_M2013          0x03
+#define CHIP_M2200          0x04
 
 #define CHIP_MASK           0xFF
 #define CHIP_UNDECIDED_FLAG 0x80
@@ -157,6 +177,8 @@
 #define MASK_RECT_HEIGHT        0x7FF
 #define MASK_CLIP               0xFFF
 #define MASK_1ST_FLIP_BASE      0x0FFFFFF8
+#define MASK_1ST_FLIP_BASE_M2013      0x1FFFFFF8
+
 
 typedef struct  _PKT_SC
 {
@@ -164,6 +186,29 @@ typedef struct  _PKT_SC
     ULONG    PKT_SC_dwData[1];
     
 } PKT_SC, *PPKT_SC;
+
+typedef struct {
+    u32     ulHorMaxResolution;
+    u32     ulVerMaxResolution;
+} MONITORSIZE;
+
+typedef struct {
+    bool    EnableHorScaler;
+    bool    EnableVerScaler;
+    int     ulHorScalingFactor;
+    int     ulVerScalingFactor;
+} SCALER;
+
+typedef struct {
+    u8          ucDeviceID;     
+    u8          ucDisplayPath;
+    MONITORSIZE MonitorSize;
+    SCALER      ScalerConfig;
+    u8          ucNewDeviceID;  
+    
+} DEVICEINFO;
+
+struct rdcfb_info;
 
 typedef struct {
 
@@ -190,32 +235,10 @@ typedef struct {
 
     void (*Disable2D)(struct rdcfb_info *par);
     void (*Enable2D)(struct fb_info *info);
-    void (*WaitEngIdle)(struct fb_info *info);
+    void (*WaitEngIdle)(struct rdcfb_info *info);
 
     
 } CMDQINFO, *PCMDQINFO;
-
-
-typedef struct {
-    u32     ulHorMaxResolution;
-    u32     ulVerMaxResolution;
-} MONITORSIZE;
-
-typedef struct {
-    bool    EnableHorScaler;
-    bool    EnableVerScaler;
-    int     ulHorScalingFactor;
-    int     ulVerScalingFactor;
-} SCALER;
-
-typedef struct {
-    u8          ucDeviceID;     
-    u8          ucDisplayPath;
-    MONITORSIZE MonitorSize;
-    SCALER      ScalerConfig;
-    u8          ucNewDeviceID;  
-    
-} DEVICEINFO;
 
 struct rdcfb_info {
     int chip, rev;
@@ -271,7 +294,9 @@ static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
 static void __devexit rdc_pci_remove(struct pci_dev *dev);
 static int rdc_pci_suspend(struct pci_dev* dev, pm_message_t state);
 static int rdc_pci_resume(struct pci_dev* dev);
+#ifndef MODULE
 static int  __init rdcfb_setup(char *options);
+#endif
 static void __exit rdcfb_cleanup(void);
 static int __init rdcfb_init(void);
 
@@ -301,6 +326,174 @@ static int __init rdcfb_init(void);
         SetIndexReg(base,index,__Temp);         \
     } while (0)
 
+
+
+#define RDCSetupSRCBase_MMIO(base) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_SRC_BASE) = (ULONG) (base); \
+        } while (*(volatile ULONG *)(MMIOREG_SRC_BASE) != (ULONG) (base)); \
+      }
+#define RDCSetupSRCPitch_MMIO(pitch) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_SRC_PITCH) = (ULONG)(pitch << 16); \
+        } while (*(volatile ULONG *)(MMIOREG_SRC_PITCH) != (ULONG)(pitch << 16)); \
+      }
+#define RDCSetupDSTBase_MMIO(base) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_DST_BASE) = (ULONG)(base); \
+        } while (*(volatile ULONG *)(MMIOREG_DST_BASE) != (ULONG)(base)); \
+      }      
+#define RDCSetupDSTPitchHeight_MMIO(pitch, height) \
+      { \
+        ULONG dstpitch; \
+        dstpitch = (ULONG)((pitch << 16) + ((height) & MASK_DST_HEIGHT)); \
+        do { \
+           *(ULONG *)(MMIOREG_DST_PITCH) = dstpitch; \
+        } while (*(volatile ULONG *)(MMIOREG_DST_PITCH) != dstpitch); \
+      }      
+#define RDCSetupDSTXY_MMIO(x, y) \
+      { \
+        ULONG dstxy; \
+        dstxy = (ULONG)(((x & MASK_DST_X) << 16) + (y & MASK_DST_Y)); \
+        do { \
+           *(ULONG *)(MMIOREG_DST_XY) = dstxy; \
+        } while (*(volatile ULONG *)(MMIOREG_DST_XY) != dstxy); \
+      }           
+#define RDCSetupSRCXY_MMIO(x, y) \
+      { \
+        ULONG srcxy; \
+        srcxy = (ULONG)(((x & MASK_SRC_X) << 16) + (y & MASK_SRC_Y)); \
+        do { \
+           *(ULONG *)(MMIOREG_SRC_XY) = srcxy; \
+        } while (*(volatile ULONG *)(MMIOREG_SRC_XY) != srcxy); \
+      }             
+#define RDCSetupRECTXY_MMIO(x, y) \
+      { \
+        ULONG rectxy; \
+        rectxy = (ULONG)(((x & MASK_RECT_WIDTH) << 16) + (y & MASK_RECT_WIDTH)); \
+        do { \
+           *(ULONG *)(MMIOREG_RECT_XY) = rectxy; \
+        } while (*(volatile ULONG *)(MMIOREG_RECT_XY) != rectxy); \
+      }  
+#define RDCSetupFG_MMIO(color) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_FG) = (ULONG)(color); \
+        } while (*(volatile ULONG *)(MMIOREG_FG) != (ULONG)(color)); \
+      } 
+#define RDCSetupBG_MMIO(color) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_BG) = (ULONG)(color); \
+        } while (*(volatile ULONG *)(MMIOREG_BG) != (ULONG)(color)); \
+      }
+#define RDCSetupMONO1_MMIO(pat) \
+      { \
+        do { \
+          *(ULONG *)(MMIOREG_MONO1) = (ULONG)(pat); \
+        } while (*(volatile ULONG *)(MMIOREG_MONO1) != (ULONG)(pat)); \
+      } 
+#define RDCSetupMONO2_MMIO(pat) \
+      { \
+        do { \
+          *(ULONG *)(MMIOREG_MONO2) = (ULONG)(pat); \
+        } while (*(volatile ULONG *)(MMIOREG_MONO2) != (ULONG)(pat)); \
+      }
+#define RDCSetupCLIP1_MMIO(left, top) \
+      { \
+       ULONG clip1; \
+       clip1 = (ULONG)(((left & MASK_CLIP) << 16) + (top & MASK_CLIP)); \
+       do { \
+          *(ULONG *)(MMIOREG_CLIP1) = clip1; \
+       } while (*(volatile ULONG *)(MMIOREG_CLIP1) != clip1); \
+      } 
+#define RDCSetupCLIP2_MMIO(right, bottom) \
+      { \
+       ULONG clip2; \
+       clip2 = (ULONG)(((right & MASK_CLIP) << 16) + (bottom & MASK_CLIP)); \
+       do { \
+          *(ULONG *)(MMIOREG_CLIP2) = clip2; \
+       } while (*(volatile ULONG *)(MMIOREG_CLIP2) != clip2); \
+      }                                                                                               
+#define RDCSetupCMDReg_MMIO(reg) \
+      { \
+        *(ULONG *)(MMIOREG_CMD) = (ULONG)(reg);    \
+      }
+#define RDCSetupPatReg_MMIO(patreg, pat) \
+      { \
+       do { \
+          *(ULONG *)(MMIOREG_PAT + patreg*4) = (ULONG)(pat); \
+       } while (*(volatile ULONG *)(MMIOREG_PAT + patreg*4) != (ULONG)(pat)); \
+      }      
+                                
+
+#define RDCSetupLineXMErrTerm_MMIO(xm, err) \
+      { \
+        ULONG lineerr; \
+        lineerr = (ULONG)((xm << 24) + (err & MASK_LINE_ERR)); \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_Err) = lineerr; \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_Err) != lineerr); \
+      }      
+#define RDCSetupLineWidth_MMIO(width) \
+      { \
+        ULONG linewidth; \
+        linewidth = (ULONG)((width & MASK_LINE_WIDTH) << 16); \
+        do { \
+          *(ULONG *)(MMIOREG_LINE_WIDTH) = linewidth; \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_WIDTH) != linewidth); \
+      }
+#define RDCSetupLineK1Term_MMIO(err) \
+      { \
+        do { \
+          *(ULONG *)(MMIOREG_LINE_K1) = (ULONG)(err & MASK_LINE_K1); \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_K1) != (ULONG)(err & MASK_LINE_K1)); \
+      }            
+#define RDCSetupLineK2Term_MMIO(err) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_K2) = (ULONG)(err & MASK_LINE_K2); \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_K2) != (ULONG)(err & MASK_LINE_K2)); \
+      }
+#define RDCSetupLineStyle1_MMIO(pat) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_STYLE1) = (ULONG)(pat); \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_STYLE1) != (ULONG)(pat)); \
+      } 
+#define RDCSetupLineStyle2_MMIO(pat) \
+      { \
+        do { \
+          *(ULONG *)(MMIOREG_LINE_STYLE2) = (ULONG)(pat); \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_STYLE2) != (ULONG)(pat)); \
+      }
+
+#define RDCSetupLineXY_MMIO(x, y) \
+      { \
+        ULONG linexy; \
+        linexy = (ULONG)(((x & MASK_M2010LINE_X) << 16) + (y & MASK_M2010LINE_Y)); \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_XY) = linexy; \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_XY) != linexy); \
+      }
+#define RDCSetupLineXY2_MMIO(x, y) \
+      { \
+        ULONG linexy; \
+        linexy = (ULONG)(((x & MASK_M2010LINE_X) << 16) + (y & MASK_M2010LINE_Y)); \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_XY2) = linexy; \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_XY2) != linexy); \
+      }
+#define RDCSetupLineNumber_MMIO(no) \
+      { \
+        do { \
+           *(ULONG *)(MMIOREG_LINE_NUMBER) = (ULONG) no; \
+        } while (*(volatile ULONG *)(MMIOREG_LINE_NUMBER) != (ULONG) no); \
+      }
+
  
 #define mUpdateWritePointer *(u32 *) (par->CMDQInfo.pjWritePort) = (par->CMDQInfo.ulWritePointer >>3)
 
@@ -318,17 +511,23 @@ static int __init rdcfb_init(void);
 #define RDCSetupDSTBase(addr, base) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_DST_BASE);     \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTBase: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
         addr->PKT_SC_dwData[0] = (ULONG)(base);                    \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTBase: addr->PKT_SC_dwData[0]) %lx\n", addr->PKT_SC_dwData[0]);   \
       }      
 #define RDCSetupDSTPitchHeight(addr, pitch, height) \
       { \
-        addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_DST_PITCH);     \
-        addr->PKT_SC_dwData[0] = (ULONG)((pitch << 16) + ((height) & MASK_DST_HEIGHT));                    \
+        addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_DST_PITCH);      \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTPitchHeight: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
+        addr->PKT_SC_dwData[0] = (ULONG)((pitch << 16) + ((height) & MASK_DST_HEIGHT));  \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTPitchHeight: addr->PKT_SC_dwData[0] %lx\n",addr->PKT_SC_dwData[0]);   \
       }      
 #define RDCSetupDSTXY(addr, x, y) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_DST_XY);     \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTXY: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
         addr->PKT_SC_dwData[0] = (ULONG)(((x & MASK_DST_X) << 16) + (y & MASK_DST_Y));                    \
+        DRAWPRINT(KERN_INFO "RDCSetupDSTXY: addr->PKT_SC_dwData[0] %lx\n",addr->PKT_SC_dwData[0]);   \
       }           
 #define RDCSetupSRCXY(addr, x, y) \
       { \
@@ -338,12 +537,16 @@ static int __init rdcfb_init(void);
 #define RDCSetupRECTXY(addr, x, y) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_RECT_XY);     \
+        DRAWPRINT(KERN_INFO "RDCSetupRECTXY: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
         addr->PKT_SC_dwData[0] = (ULONG)(((x & MASK_RECT_WIDTH) << 16) + (y & MASK_RECT_WIDTH));                    \
+        DRAWPRINT(KERN_INFO "RDCSetupRECTXY: addr->PKT_SC_dwData[0] %lx\n",addr->PKT_SC_dwData[0]);   \
       }  
 #define RDCSetupFG(addr, color) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_FG);     \
-        addr->PKT_SC_dwData[0] = (ULONG)(color);                    \
+        DRAWPRINT(KERN_INFO "RDCSetupFG: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
+        addr->PKT_SC_dwData[0] = (ULONG)(color);          \
+        DRAWPRINT(KERN_INFO "RDCSetupFG: addr->PKT_SC_dwData[0] %lx\n",addr->PKT_SC_dwData[0]);   \
       }
 #define RDCSetupBG(addr, color) \
       { \
@@ -373,18 +576,25 @@ static int __init rdcfb_init(void);
 #define RDCSetupCMDReg(addr, reg) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + CMDQREG_CMD);     \
+        DRAWPRINT(KERN_INFO "RDCSetupCMDReg: addr->PKT_SC_dwHeader %lx\n",addr->PKT_SC_dwHeader);   \
         addr->PKT_SC_dwData[0] = (ULONG)(reg);                    \
+        DRAWPRINT(KERN_INFO "RDCSetupCMDReg: addr->PKT_SC_dwData[0] %lx\n",addr->PKT_SC_dwData[0]);   \
       }
 #define RDCSetupPatReg(addr, patreg, pat) \
       { \
         addr->PKT_SC_dwHeader  = (ULONG)(PKT_SINGLE_CMD_HEADER + (CMDQREG_PAT + (patreg << 24)));     \
         addr->PKT_SC_dwData[0] = (ULONG)(pat);                \
       }    
+#define RDCNullCmd(addr) \
+      { \
+        addr->PKT_SC_dwHeader  = (ULONG)(PKT_NULL_CMD);     \
+        addr->PKT_SC_dwData[0] = (ULONG) 0;                \
+      }  
 
 
 
 
-static const char * const rdc_names[] = {"RDC Unknown", "RDC M2010", "RDC M2012"};
+static const char * const rdc_names[] = {"RDC Unknown", "RDC M2010", "RDC M2012","RDC M2013"};
 
 
 
@@ -413,14 +623,16 @@ static char *mode_option __devinitdata = "640x480-8@60";
 static int mtrr __devinitdata = 1;
 #endif
 
-static bool mmio2d __devinitdata = false;
-
+static bool mmio2d = false;
+static bool no2d = false;
 
 
 static struct pci_device_id rdc_devices[] __devinitdata = {
     {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2010), .driver_data = CHIP_M2010},
     {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2012), .driver_data = CHIP_M2012},
-    {0, 0, 0, 0, 0, 0, 0}
+    {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2013), .driver_data = CHIP_M2013},
+    {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2200), .driver_data = CHIP_M2200},
+    {0},
 };
 
 static struct fb_ops rdcfb_ops = {
