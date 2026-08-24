@@ -74,6 +74,7 @@ int DspInit(struct fb_info *info, u32 core, u32 type)
     par->dwDPCReEntry = 0;
     par->dwDPCReEntry2 = 0;
     par->dwUsedDSPNums = 2;
+    par->dwWaitingPics = 0;
 
     // Enable Fake MMIO
     if (par->HWCAPS & ENG_CAPS_X86DSP_FAKEMMIO)
@@ -546,7 +547,7 @@ void FakeDSPMMIO(struct fb_info *info)
         
 }
 
-u8 GetIndexReg(u8 jPort,ULONG index)
+u8 GetIndexReg(u16 jPort, u8 index)
 {
     u8 val;
     do 
@@ -604,62 +605,64 @@ int VPOSTOverlayInit(struct fb_info *info)
 {   
     struct rdcfb_info *par = (struct rdcfb_info *)info->par;
 
-    // Initial on ervery init.
+    // Initial on erery init.
     par->dwVPOSTCtl = 0;
     par->dwVidCtl = 0;
 
-    // temp for yv12 
+    // Default setting
     par->dwVPOSTCtl |= VPS_STREAM_NV12;
 
     par->dwVPOSTCtl |= (VPS_ENABLE  | VPS_TRIPLE_BUFFER | VPS_SRC_SW | VPS_SRC_SW_FLIP | VPS_END_FRAME_STATUS );
-    par->dwVidCtl |=   (VDPS_STREAM_YUY2 | VDPS_ENABLE | VDPS_HW_FLIP | VDPS_DISP_REQ_EXPIRE | VDPS_DISP_PRE_FETCH | VDPS_DISP1 );
+    //par->dwVidCtl |=   (VDPS_STREAM_YUY2 | VDPS_ENABLE | VDPS_HW_FLIP | VDPS_DISP_REQ_EXPIRE | VDPS_DISP_PRE_FETCH | VDPS_DISP1 );
+    par->dwVidCtl |=   (VDPS_STREAM_YUY2  | VDPS_HW_FLIP | VDPS_DISP_REQ_EXPIRE | VDPS_DISP_PRE_FETCH | VDPS_DISP1 );
 
     // vpost 
-    // Would not do scale 
+    // Initial setting
     writel(0, VP_H_SCALE);
     writel(0, VP_V_SCALE);
-    writel(0, VP_CSC_CTL);
 
-    // fixde vpost output
+    // Turn off vpost advance setting
+    writel(0, VP_CSC_CTL);
+    writel(0, VP_ROTATION_CTL);
+
+    // fixed output
     writel(OVERLAYBASE0, VP_DEST_FB0);
     writel(OVERLAYBASE1, VP_DEST_FB1);
     writel(OVERLAYBASE2, VP_DEST_FB2);
-    
-    writel(0, VP_ROTATION_CTL);
 
-    // overlay 
+    // overlay     
+    // Initial fixed setting
     writel(par->dwVidCtl, VDP_CTL);    
     writel(VDPS_FIFO_THRESHOLD, VDP_FIFO_THRESHOLD);
     
     writel(0x0, VDP_START_OFFSET);
-    
     writel(0x0, VDP_SRC_DISP_COUNT_ON_SCR);    
 
-    // Color key is disable
+    // Turn off overlay advance setting
     writel(0, VDP_FIRST_COLORKEY);
     writel(0, VDP_SECOND_COLORKEY);
-
-    // Chroma key is disable
-    writel(0, VDP_CHROMA_KEY_LOW);
-    writel(0, VDP_CHROMA_KEY_UPPER);
     
-    writel(0, VDP_ZOOM_CTL);
-
-    writel(OVERLAYBASE0, VDP_FB0);
-    writel(OVERLAYBASE1, VDP_FB1);
-    writel(OVERLAYBASE2, VDP_FB2);
-    
-    // color enhance is disable
     writel(0, VDP_COLOR_ENHANCE_CTL1);
     writel(0, VDP_COLOR_ENHANCE_CTL2);
     writel(0, VDP_COLOR_ENHANCE_CTL3);
     writel(0, VDP_COLOR_ENHANCE_CTL4);
 
+    writel(0, VDP_CHROMA_KEY_LOW);
+    writel(0, VDP_CHROMA_KEY_UPPER);
+    
+    writel(0, VDP_ZOOM_CTL);
+
+    // fixed input
+    writel(OVERLAYBASE0, VDP_FB0);
+    writel(OVERLAYBASE1, VDP_FB1);
+    writel(OVERLAYBASE2, VDP_FB2);
+    
+    // fire overlay
     writel(VDPS_FIRE, VDP_REG_UPDATE_MOD_SELECT);
 
     // update vpost-overlay by setting
     par->bupdateoverlayfirst = true;
-    par->bupdateoverlayfirst = false;
+    par->bupdateoverlaysizepos = false;
 
     return 0;
 }
@@ -671,11 +674,20 @@ int VPOSTOverlayInit(struct fb_info *info)
 int VPOSTOverlayUpdate(struct fb_info *info,VIDEOINFO *vinfo)
 {
     struct rdcfb_info *par = (struct rdcfb_info *)info->par;
+    double dbXfactor=1, dbYfactor=1;
+    u32 dwCalWidth = 0, dwCalHeight = 0;
+    u32 dwTmp;
 
     // Update vpost overlay 
     if(par->bupdateoverlayfirst)
     {
-        // vpost
+        // vpost   
+        // Initial vpost zoom out factor
+        par->dwVPOST_H_Scale = 0;
+        par->dwVPOST_V_Scale = 0;
+        writel(par->dwVPOST_H_Scale, VP_H_SCALE);
+        writel(par->dwVPOST_V_Scale, VP_V_SCALE);
+        
         par->dwVPOSTVideoSize = ((vinfo->width-1)<<16)|(vinfo->height-1);
         writel(par->dwVPOSTVideoSize, VP_VIDEO_SIZE);
         
@@ -685,7 +697,11 @@ int VPOSTOverlayUpdate(struct fb_info *info,VIDEOINFO *vinfo)
         par->dwVPOSTSrcPitch = (vinfo->width) | VPS_FLIP_CTL_10;
         writel(par->dwVPOSTSrcPitch, VP_SRC_BUF_STRIDE);
 
-        // overlay
+        // overlay         
+        // Initial overlay zoom in factor
+        par->dwzoomCtl = 0;
+        writel(par->dwzoomCtl, VDP_ZOOM_CTL);        
+        
         par->dwFetch = (((vinfo->width+1)<<1)+0x7)>>3; 
         writel(par->dwFetch, VDP_FETCH_COUNT);
 
@@ -693,7 +709,9 @@ int VPOSTOverlayUpdate(struct fb_info *info,VIDEOINFO *vinfo)
         writel(0x0, VDP_START_LOCATION);
         writel(par->dwWinEndXY, VDP_END_LOCATION);
 
-        par->dwVDisplayCount = ((vinfo->height-1)<<16)|(vinfo->width-1);
+        par->dwVDisplayCount = ((((u32)(vinfo->height/dbYfactor)-1)<<16) & 0xFFFF0000)|
+                               (((u32)(vinfo->width/dbXfactor)-1) & 0x0000FFFF);
+        
         writel(par->dwVDisplayCount, VDP_SRC_DISP_COUNT_ON_SCR);
 
         writel(vinfo->width << 1, VDP_FB_STRIDE);
@@ -706,44 +724,119 @@ int VPOSTOverlayUpdate(struct fb_info *info,VIDEOINFO *vinfo)
     {
         // Reset display end.
         par->dwWinEndXY = 0;
-    
-        // Update scaling up or down for width
-        if(par->dwscreenwidth > vinfo->width)
-        {
-            par->dwzoomCtl |=((u32)((((vinfo->width)<<12)/(par->dwscreenwidth))&0x0FFF)
+
+        // Record cal culation width & height.
+        dwCalWidth  = vinfo->width;
+        dwCalHeight = vinfo->height;
+
+        DBPRINT(KERN_INFO "Ori video width  = %d \n", (u32)vinfo->width);        
+        DBPRINT(KERN_INFO "Ori video height = %d \n", (u32)vinfo->height);
+
+        // Update overlay scaling up or VPOST scaling down for width
+        if(par->dwscreenwidth > dwCalWidth)
+        {    
+            DBPRINT(KERN_INFO "Overlay H scaling up. \n");
+
+            par->dwzoomCtl |=((u32)((((dwCalWidth)<<12)/(par->dwscreenwidth))&0x0FFF)
                                          <<16)|VDPS_H_ZOOM|VDPS_H_INTERPOLATION;
+            
+            DBPRINT(KERN_INFO "dwzoomCtl = 0x%x \n", (u32)par->dwzoomCtl);
 
             par->dwWinEndXY |= (par->dwscreenwidth-1)<<16;
         }
-        else if(par->dwscreenwidth < vinfo->width)
+        else if(par->dwscreenwidth < dwCalWidth)
         {
-            // vpost
+            // vpost            
+            DBPRINT(KERN_INFO "VPOST H scaling down. \n");
+
+            // Overlay don't support Zoom out, we have to use VPOST do it.
+            dbXfactor = ((double)dwCalWidth/(double)(par->dwscreenwidth));
+            
+            // VPOST handle, calc width zoom factor
+            par->dwVPOST_H_Scale = VPS_SCALE_ENABLE | VPS_SCALE_DOWN;
+            
+            if ( (dwTmp = dwCalWidth/par->dwscreenwidth) < 0x10 )
+                par->dwVPOST_H_Scale |= ((dwCalWidth<<12)/par->dwscreenwidth);          
+            else
+                par->dwVPOST_H_Scale |= 0x0000FFFF;
+
+            DBPRINT(KERN_INFO "dwVPOST_H_Scale = 0x%x \n", (u32)par->dwVPOST_H_Scale);
+            
+            // re cal overlay fetch count
+            par->dwFetch = ((((par->dwscreenwidth+1)<<1)+0x7)>>3);            
+            writel(par->dwFetch, VDP_FETCH_COUNT);
+
+            par->dwWinEndXY |= (par->dwscreenwidth-1)<<16;
         }
         else
         {
-            par->dwWinEndXY |= (vinfo->width-1)<<16;
+            // H none            
+            DBPRINT(KERN_INFO "H scaling none. \n");
+        
+            par->dwWinEndXY |= (dwCalWidth-1)<<16;
         }
         
         // Update scaling up or down for height
-        if(par->dwscreenheight > vinfo->height)
-        {
-            par->dwzoomCtl |=(u32)((((vinfo->height)<<12)/(par->dwscreenheight))&0x0FFF)
+        if(par->dwscreenheight > dwCalHeight)
+        {    
+            DBPRINT(KERN_INFO "Overlay V scaling up. \n");
+            
+            par->dwzoomCtl |=(u32)((((dwCalHeight)<<12)/(par->dwscreenheight))&0x0FFF)
                                          |VDPS_V_ZOOM|VDPS_V_INTERPOLATION; 
+
+            DBPRINT(KERN_INFO "dwzoomCtl = 0x%x \n", (u32)par->dwzoomCtl);
             
             par->dwWinEndXY |= (par->dwscreenheight-1);
         }
-        else if(par->dwscreenheight < vinfo->width)
+        else if(par->dwscreenheight < dwCalHeight)
         {
-            // vpost
+            // vpost            
+            DBPRINT(KERN_INFO "VPOST V scaling down. \n");
+
+            // Overlay don't support Zoom out, we have to use VPOST do it.
+            dbYfactor = ((double)dwCalHeight/(double)(par->dwscreenheight));
+            
+            // VPOST handle, calc height zoom factor
+            par->dwVPOST_V_Scale = VPS_SCALE_ENABLE | VPS_SCALE_DOWN;
+            
+            if ( (dwTmp = dwCalHeight/par->dwscreenheight) < 0x10 )
+                par->dwVPOST_V_Scale |= ((dwCalHeight<<12)/par->dwscreenheight);          
+            else
+                par->dwVPOST_V_Scale |= 0x0000FFFF;
+
+            DBPRINT(KERN_INFO "dwVPOST_V_Scale = 0x%x \n", (u32)par->dwVPOST_V_Scale);
+            
+            par->dwWinEndXY |= (par->dwscreenheight-1);
         }
         else
         {
-            par->dwWinEndXY |= (vinfo->height-1);
-        }
-            
-        writel(par->dwzoomCtl, VDP_ZOOM_CTL);        
-        writel(par->dwWinEndXY, VDP_END_LOCATION);
+            // V none            
+            DBPRINT(KERN_INFO "V scaling none. \n");
         
+            par->dwWinEndXY |= (dwCalHeight-1);
+        }
+
+        // Update zone    
+
+        // VPOST
+        writel(par->dwVPOST_H_Scale, VP_H_SCALE);
+        writel(par->dwVPOST_V_Scale, VP_V_SCALE);
+
+        // re cal overlay display count
+        par->dwVDisplayCount = ((((u32)(dwCalHeight/dbYfactor)-1)<<16) & 0xFFFF0000)|
+                               (((u32)(dwCalWidth/dbXfactor)-1) & 0x0000FFFF );
+        
+        writel(par->dwVDisplayCount, VDP_SRC_DISP_COUNT_ON_SCR);
+
+        // Overlay
+        writel(par->dwzoomCtl, VDP_ZOOM_CTL);                
+        writel(par->dwWinEndXY, VDP_END_LOCATION);
+
+        // Update Overlay display
+        writel(VDPS_FIRE, VDP_REG_UPDATE_MOD_SELECT);
+        par->dwVidCtl |= VDPS_ENABLE;
+        writel(par->dwVidCtl, VDP_CTL);    
+
         par->bupdateoverlaysizepos = false;
     }
 
@@ -765,10 +858,15 @@ int VPOSTOverlayScale(struct fb_info *info,VIDEOINFO *vinfo)
     struct rdcfb_info *par = (struct rdcfb_info *)info->par;
 
     // Update information for pos / size
-    par->dwscreenwidth = vinfo->org_width;
-    par->dwscreenheight = vinfo->org_height;
+    //par->dwscreenwidth = vinfo->org_width;
+    //par->dwscreenheight = vinfo->org_height;
+
+    par->dwshrinkwidth  = 0;
+    par->dwshrinkheight = 0;
 
     par->bupdateoverlaysizepos = true;
+    
+    return 0;
 }
 
 //

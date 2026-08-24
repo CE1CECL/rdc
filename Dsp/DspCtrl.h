@@ -350,16 +350,21 @@ typedef struct _X86DSP
     bool bIsDSPINTEnable;
 } X86DSP, *PX86DSP;
 
-typedef struct _VIDEOINFO 
+typedef struct _VIDEOINFO
 {
-    int cx;
-    int cy;
-    int width;
-    int height;
-    int linelen;
-    int lines;	
-    int overlay0;
-}VIDEOINFO, *PVIDEOINFO;
+    unsigned long Maj_ID;
+    unsigned long Sec_ID;
+    unsigned int cx;
+    unsigned int cy;
+    unsigned int width;
+    unsigned int height;
+    unsigned int org_width;
+    unsigned int org_height;
+    unsigned int size;
+    unsigned int luma;
+    unsigned int chroma;
+    unsigned int chroma_v;
+} VIDEOINFO, *PVIDEOINFO;
 
 #define HW_DECODER_IDLE 0xffffffff
 
@@ -383,6 +388,7 @@ int OverlayUpdate(struct fb_info *,VIDEOINFO *);
 int OverlayStop(struct fb_info *);
 int VPOSTOverlayInit(struct fb_info *);
 int VPOSTOverlayUpdate(struct fb_info *,VIDEOINFO *);
+int VPOSTOverlayScale(struct fb_info *,VIDEOINFO *);
 int VPOSTOverlayStop(struct fb_info *);
 
 #endif

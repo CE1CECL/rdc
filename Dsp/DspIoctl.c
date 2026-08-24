@@ -363,7 +363,7 @@ Output :
 *******************************************************************************/
 int IoctlSetWaitingPics(struct fb_info *info, int *argp)
 {
-    int iRet = false;
+    int iRet = 0;
     u32 *InBuf = argp;
     u32 *OutBuf = argp;
     int type = -1;
@@ -371,7 +371,7 @@ int IoctlSetWaitingPics(struct fb_info *info, int *argp)
 
     par = (struct rdcfb_info *)info->par;
 
-    if (get_user(type, InBuf++))
+    if (get_user(type, InBuf))
         return -EFAULT;
 
     if (type == 0)
@@ -398,7 +398,7 @@ Output :
 *******************************************************************************/
 int IoctlQueryWaitingPics(struct fb_info *info, int *argp)
 {
-    int iRet = false;
+    int iRet = 0;
     u32 *OutBuf = argp;
     struct rdcfb_info *par;
 
@@ -880,87 +880,6 @@ int IoctlIFCaps(struct fb_info *info, int *argp)
 };
 
 /*******************************************************************************
-Initial overlay and return physical offset.
-
-Input :
-    None
-
-Output :
-    None
-*******************************************************************************/
-int IoctlOverlayInit(struct fb_info *info, int *argp)
-{
-    int iRet = 0;
-    u32 dwOffset = OVERLAYBASE0; // 70MB temp
-    u32 *OutBuf = argp;
-
-    DBPRINT(KERN_ERR "IoctlOverlayInit Entry. \n");
-
-    if (copy_to_user(OutBuf, &dwOffset, sizeof(u32)))
-        return -EFAULT;
-
-    iRet = OverlayInit(info);
-
-    DBPRINT(KERN_ERR "IoctlOverlayInit Leave. \n");    
-    return iRet;
-}
-
-/*******************************************************************************
-Update overlay setting.
-
-Input :
-    VIDEOINFO structure
-
-Output :
-    None
-*******************************************************************************/
-int IoctlOverlayUpdate(struct fb_info *info, int *argp)
-{
-    int iRet = 0;
-    VIDEOINFO *pvinfo = (PVIDEOINFO)argp;
-    u32 *OutBuf = argp;
-
-    DBPRINT(KERN_ERR "IoctlOverlayUpdate Entry. \n");
-
-    DBPRINT(KERN_ERR "cx: %d \n",pvinfo->cx);
-    DBPRINT(KERN_ERR "cy: %d \n",pvinfo->cy);
-    DBPRINT(KERN_ERR "width: %d \n",pvinfo->width);
-    DBPRINT(KERN_ERR "height: %d \n",pvinfo->height);
-    DBPRINT(KERN_ERR "luma: %x \n",pvinfo->luma);
-    DBPRINT(KERN_ERR "chroma: %x \n",pvinfo->chroma);
-
-    iRet = OverlayUpdate(info,pvinfo);
-
-    if (copy_to_user(OutBuf, &iRet, sizeof(u32)))
-        return -EFAULT;
-
-    DBPRINT(KERN_ERR "IoctlOverlayUpdate Leave. \n");    
-    return iRet;
-}
-
-
-/*******************************************************************************
-Stop overlay.
-
-Input :
-    None
-
-Output :
-    None
-*******************************************************************************/
-int IoctlOverlayStop(struct fb_info *info, int *argp)
-{
-    int iRet = 0;
-
-    DBPRINT(KERN_ERR "IoctlOverlayStop Entry. \n");
-
-    iRet = OverlayStop(info);
-
-    DBPRINT(KERN_ERR "IoctlOverlayStop Leave. \n");    
-    return iRet;
-}
-
-/*******************************************************************************
 Initial VPOST / overlay and return vpost physical offset.
 
 Input :
@@ -1000,24 +919,42 @@ int IoctlVPOSTOverlayUpdate(struct fb_info *info, int *argp)
     int iRet = 0;
     VIDEOINFO *pvinfo = (PVIDEOINFO)argp;
     u32 *OutBuf = argp;
-/*
-    DBPRINT(KERN_ERR "IoctlOverlayUpdate Entry. \n");
 
-    DBPRINT(KERN_ERR "cx: %d \n",pvinfo->cx);
-    DBPRINT(KERN_ERR "cy: %d \n",pvinfo->cy);
-    DBPRINT(KERN_ERR "width: %d \n",pvinfo->width);
-    DBPRINT(KERN_ERR "height: %d \n",pvinfo->height);
-    DBPRINT(KERN_ERR "linelen: %d \n",pvinfo->linelen);
-    DBPRINT(KERN_ERR "lines: %d \n",pvinfo->lines);
-*/
     iRet = VPOSTOverlayUpdate(info,pvinfo);
 
     if (copy_to_user(OutBuf, &iRet, sizeof(u32)))
         return -EFAULT;
 
-    //DBPRINT(KERN_ERR "IoctlOverlayUpdate Leave. \n");    
     return iRet;
 }
+
+/*******************************************************************************
+Update VPOST overlay scaling.
+
+Input :
+    VIDEOINFO structure
+
+Output :
+    None
+*******************************************************************************/
+int IoctlVPOSTOverlayScale(struct fb_info *info, int *argp)
+{
+    int iRet = 0;
+    VIDEOINFO *pvinfo = (PVIDEOINFO)argp;
+    u32 *OutBuf = argp;
+    
+    DBPRINT(KERN_ERR "IoctlVPOSTOverlayScale Entry. \n");
+
+    iRet = VPOSTOverlayScale(info,pvinfo);
+
+    if (copy_to_user(OutBuf, &iRet, sizeof(u32)))
+        return -EFAULT;
+
+    DBPRINT(KERN_ERR "IoctlVPOSTOverlayScale Leave. \n");    
+
+    return iRet;
+}
+
 
 
 /*******************************************************************************
@@ -1033,11 +970,8 @@ int IoctlVPOSTOverlayStop(struct fb_info *info, int *argp)
 {
     int iRet = 0;
 
-    DBPRINT(KERN_ERR "IoctlOverlayStop Entry. \n");
-
     iRet = VPOSTOverlayStop(info);
 
-    DBPRINT(KERN_ERR "IoctlOverlayStop Leave. \n");    
     return iRet;
 }
 

@@ -282,7 +282,8 @@ RRATE_TABLE RRateTable1280x1024[] = {
 };
 
 RRATE_TABLE RRateTable1920x1080[] = {
-        {148500, RR60, PHS+PVS,                 2200, 2008, 2052, 1125, 1084, 1089}
+        //{148500, RR60, PHS+PVS,                 2200, 2008, 2052, 1125, 1084, 1089}        
+        {148500, RR60, PHS+PVS,                 2200, 1948, 2052, 1125, 1084, 1089}
 };
 
 MODE_INFO VESATable[] = {
@@ -316,7 +317,7 @@ RRATE_TABLE RRateTableHDMI0720[] = {
 
 RRATE_TABLE RRateTableHDMI1080[] = {
         //{148500, RR60, PHS+PVS,                 2200, 2008, 2052, 1125, 1084, 1089}        
-        {148500, RR60, PHS+PVS,                 2200, 1940, 2052, 1125, 1084, 1089}
+        {148500, RR60, PHS+PVS,                 2200, 1948, 2052, 1125, 1084, 1089}
 };
 
 

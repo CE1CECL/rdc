@@ -34,7 +34,6 @@
 #define VBEFunctionCallNotSupported 0x024F
 #define VBEFunctionCallInvalid      0x034F
 
-
 /* Function argument */
 #define VBESetMode                  0x4F02 
 #define VBESetGetScanLineLength     0x4F06

@@ -17,19 +17,21 @@
 #include <video/vga.h>
 #include <linux/interrupt.h>
 #include <linux/spinlock.h>
+//#include <linux/soft-fp.h>
+
 
 #include "typedef.h"
 #include "CInt10.h"
 #include "Dsp/DspCmd.h"
 #include "Dsp/DspCtrl.h"
 
-#define     RDCFB_FUNENTRY             1
+#define     RDCFB_FUNENTRY             0
 #define     RDCFB_DRAWINFO             0
 #define     RDCFB_DETAILINFO           0
-#define     RDCFB_IRQINFO              1
+#define     RDCFB_IRQINFO              0
 #define     RDCFB_MMINFO               0
 #define     RDCFB_DISPINFO             0
-#define     RDCFB_DBINFO               1
+#define     RDCFB_DBINFO               0
 
 #ifndef __devinit
 #define __devinit
@@ -93,9 +95,9 @@
 
 // VPOST / Overlay BASE
 #define VPOSTBASE       0x0B900000 // Offset : 185 MB
-#define OVERLAYBASE0    0x0BC00000 // Offset : 188 MB
-#define OVERLAYBASE1    0x0BF00000 // Offset : 191 MB
-#define OVERLAYBASE2    0x0C200000 // Offset : 194 MB
+#define OVERLAYBASE0    0x0BD00000 // Offset : 189 MB
+#define OVERLAYBASE1    0x0C100000 // Offset : 193 MB
+#define OVERLAYBASE2    0x0C500000 // Offset : 197 MB
 
 #define MASK_1ST_FLIP_BASE          0x0FFFFFF8
 #define BIOS_ROM_PATH_FILE "/root/RDCVBIOS.ROM"
@@ -576,6 +578,10 @@ struct rdcfb_info {
     // vpost reg                                
     u32               dwVPOSTCtl;
     u32               dwVPOSTVideoSize;
+    u32               dwVPOSTDstPitch;
+    u32               dwVPOSTSrcPitch;
+    u32               dwVPOST_H_Scale;
+    u32               dwVPOST_V_Scale;
         
     // overlay reg                                
     u32               dwVidCtl;                               
@@ -590,6 +596,17 @@ struct rdcfb_info {
     u32               dwLCDColorKey;
     u32               dwChromaKeyLow;
     u32               dwChromaKeyHigh;
+
+    bool              bupdateoverlayfirst;    
+    bool              bupdateoverlaysizepos;
+    
+    u32               dwscreenwidth;
+    u32               dwscreenheight;
+
+    u32               dwshrinkwidth;
+    u32               dwshrinkheight;
+    
+    u32               dwWaitingPics;
 };
 
 struct WQ_DATA
@@ -644,7 +661,7 @@ int __init rdcfb_init(void);
 
 void DelayByIO(struct rdcfb_info *par, ULONG dwCounter);
 void ResetASICDecoder(struct rdcfb_info *par);
-u8 GetIndexReg(u8 jPort,ULONG index);
+u8 GetIndexReg(u16 jPort, u8 index);
                                         
 #define SetIndexReg(base,index, val)    \
     do {                                \

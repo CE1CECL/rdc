@@ -16,6 +16,8 @@
 #define IOCTL_QUERY_RGB_BUF_INDEX       _IOWR('R', 0x37, unsigned int)
 #define IOCTL_QUERY_PIC_FENCE_ID        _IOWR('R', 0x38, unsigned int)    
 #define IOCTL_FLUSH_DSP_ASIC            _IOWR('R', 0x39, unsigned int)    
+#define IOCTL_SET_WAITING_PIC           _IOWR('R', 0x3A, unsigned int)    
+#define IOCTL_QUERY_WAITING_PIC         _IOWR('R', 0x3B, unsigned int) 
 
 #define IOCTL_MM_INIT                   _IOWR('R', 0x50, unsigned int)
 #define IOCTL_MM_CLOSE                  _IOWR('R', 0x51, unsigned int)
@@ -27,6 +29,7 @@
 #define IOCTL_OVERLAY_INIT              _IOWR('R', 0x60, unsigned int)
 #define IOCTL_OVERLAY_UPDATE            _IOWR('R', 0x61, unsigned int)
 #define IOCTL_OVERLAY_STOP              _IOWR('R', 0x62, unsigned int)
+#define IOCTL_OVERLAY_SCALE             _IOWR('R', 0x63, unsigned int)
 #define IOCTL_VPOST_INIT                _IOWR('R', 0x65, unsigned int)
     
 #define IOCTL_CR_IDLE_STATUS            _IOWR('R', 0x70, unsigned int)
@@ -57,6 +60,8 @@ int IoctlQuerySharedBuffOffset(struct fb_info *, int *);
 int IoctlQueryRGBBufIndex(struct fb_info *, int *);
 int IoctlQueryPicFenceID(struct fb_info *, int *);
 int IoctlFlushDSPandASIC(struct fb_info *, int *);
+int IoctlSetWaitingPics(struct fb_info *info, int *argp);
+int IoctlQueryWaitingPics(struct fb_info *info, int *argp);
 
 int IoctlMMInit(struct fb_info *, int *);
 int IoctlMMClose(struct fb_info *, int *);
@@ -70,9 +75,10 @@ int IoctlAsicCRIdleStatus(struct fb_info *, int *);
 int IoctlCRCmdq(struct fb_info *, int *);
 int IoctlIFCaps(struct fb_info *, int *);
 
-int IoctlOverlayInit(struct fb_info *, int *);
-int IoctlOverlayUpdate(struct fb_info *, int *);
-int IoctlOverlayStop(struct fb_info *, int *);
+int IoctlVPOSTOverlayInit(struct fb_info *, int *);
+int IoctlVPOSTOverlayUpdate(struct fb_info *info, int *argp);
+int IoctlVPOSTOverlayScale(struct fb_info *info, int *argp);
+int IoctlVPOSTOverlayStop(struct fb_info *, int *);
 
 int IoctlForTest(struct fb_info *, int *);
 

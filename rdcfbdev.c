@@ -30,7 +30,7 @@ const char * const rdc_names[] = {"RDC Unknown","RDC M2010","RDC M2012","RDC M20
 char *mode_option __devinitdata = "640x480-8@60";
 
 static bool mmio2d = false;
-static bool irqon = false;
+static bool irqon = true;
 static bool No2d = false;
 
 
@@ -113,6 +113,7 @@ MODULE_PARM_DESC(mmio2d, "Default (false)");
 
 module_param(irqon, bool, 0444);
 MODULE_PARM_DESC(irqon, "Default (false)");
+#endif
 
 // Interrupt and Work Queue.
 #define RDCFB_WORK_QUEUE "RdcfbWQ"
@@ -126,7 +127,6 @@ int nlpid;
 int nlseq;
 void *nldata;
 bool bUserEvent = false;
-#endif
 
 long rdcrefresh_index[]=
 {
@@ -412,7 +412,7 @@ bool bCREnableCMDQ(struct rdcfb_info *par)
     DRAWPRINT(KERN_INFO "rdcfb: bCREnableCMDQ()\n");
     vCRWaitEngIdle(par);  
 
-    /*  Default all engines command from video frame buffer (CR Bufffer)    */
+    /*  Default 2d command from video frame buffer (CR Bufffer), video / vpost is from MMIO  */
     ulVMCmdQCtrlPort = CRCTRL_ENABLE | CRCTRL_VPOSTMMIO | CRCTRL_VDISPMMIO | (CRCTRL_THRESHOLD << 8);
 
     /* set CMDQ base */
@@ -645,7 +645,7 @@ int rdcfb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
     int __user *argp = (int __user *) arg;
     int iRet = 0;
     
-    ENTRYPRINT(KERN_INFO "rdcfb:IOCTL Entry, cmd = 0x%x \n", cmd);
+    //ENTRYPRINT(KERN_INFO "rdcfb:IOCTL Entry, cmd = 0x%x \n", cmd);
 
     if (!argp)
         return -EINVAL;
@@ -695,6 +695,13 @@ int rdcfb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
         iRet = IoctlFlushDSPandASIC(info, argp);
         break;
 
+        case IOCTL_SET_WAITING_PIC:
+        iRet = IoctlSetWaitingPics(info, argp);
+        break;
+
+        case IOCTL_QUERY_WAITING_PIC:
+        iRet = IoctlQueryWaitingPics(info, argp);
+        break;
          
         // Memory Management
         
@@ -724,7 +731,22 @@ int rdcfb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
 
         // VPOST / Overlay Control
         case IOCTL_OVERLAY_INIT:     
-        iRet = IoctlOverlayInit(info, argp);
+        iRet = IoctlVPOSTOverlayInit(info, argp);
+        break;
+
+        // VPOST / Overlay Update
+        case IOCTL_OVERLAY_UPDATE:     
+        iRet = IoctlVPOSTOverlayUpdate(info, argp);
+        break;
+
+        // VPOST / Overlay Scale
+        case IOCTL_OVERLAY_SCALE:     
+        iRet = IoctlVPOSTOverlayScale(info, argp);
+        break;
+
+        // VPOST / Overlay Stop
+        case IOCTL_OVERLAY_STOP:     
+        iRet = IoctlVPOSTOverlayStop(info, argp);
         break;
         
         // Engine Control
@@ -756,7 +778,7 @@ int rdcfb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
             iRet = -EINVAL;
     };
 
-    ENTRYPRINT(KERN_INFO "rdcfb:IOCTL Exit \n");
+    //ENTRYPRINT(KERN_INFO "rdcfb:IOCTL Exit \n");
 
     return iRet;
 };
@@ -767,7 +789,7 @@ int rdcfb_mmap(struct fb_info *info, struct vm_area_struct *vma)
     unsigned long offset = vma->vm_pgoff << PAGE_SHIFT;
     unsigned long pos;
 
-    ENTRYPRINT(KERN_INFO "rdcfb:mmap entry \n");
+    //ENTRYPRINT(KERN_INFO "rdcfb:mmap entry \n");
     
     MMPRINT(MM_INFO "start=0x%08x size=0x%08x offset=0x%08x \n", vma->vm_start, size, offset);
     
@@ -1059,11 +1081,11 @@ static void udp_reply(int pid,int seq,void *payload)
     if (!skb) 
         return;
     
-    nlh = nlmsg_put(skb, pid, seq, 0, size, 0);
+    nlh = nlmsg_put(skb, pid, seq, 0, (int)payload, 0);
     nlh->nlmsg_flags = 0;
     data = NLMSG_DATA(nlh);
     memcpy(data, payload, size);
-    NETLINK_CB(skb).portid = 0; // from kernel  
+    NETLINK_CB(skb).portid = pid; // from kernel  
     NETLINK_CB(skb).dst_group = 0; // unicast 
     
     ret = netlink_unicast(hotPlugEvent, skb, pid, MSG_DONTWAIT); 
@@ -1114,7 +1136,7 @@ static void udp_receive(struct sk_buff *skb)
 void HWDDpcRoutine(struct fb_info *info, void *ASICDpc)
 {
     u32 dwCMDCount;
-    u8 bOutId,*pjOutCMDBuffer;
+    u8 bOutId; //,*pjOutCMDBuffer;
     u32 i;
     struct rdcfb_info *par = (struct rdcfb_info *) info->par;
     volatile u32 *mmiovirt = (u32 *)(par->mmio_virt);
@@ -1259,7 +1281,20 @@ void HWDDpcRoutine(struct fb_info *info, void *ASICDpc)
 
             // To get ASIC CMD buffer virtual address
             //pjOutCMDBuffer = (pHWDE->pjVideoMemoryAddress + pDSPBufInfo->dwOutputCMDQBuf[i]);
-            pjOutCMDBuffer = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+
+            if ((i == 0) && (par->pjOutCMDBuffer0 == NULL))
+                par->pjOutCMDBuffer0 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+            if ((i == 1) && (par->pjOutCMDBuffer1 == NULL))
+                par->pjOutCMDBuffer1 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+            if ((i == 2) && (par->pjOutCMDBuffer2 == NULL))
+                par->pjOutCMDBuffer2 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+            if ((i == 3) && (par->pjOutCMDBuffer3 == NULL))
+                par->pjOutCMDBuffer3 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+            if ((i == 4) && (par->pjOutCMDBuffer4 == NULL))
+                par->pjOutCMDBuffer4 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+            if ((i == 5) && (par->pjOutCMDBuffer5 == NULL))
+                par->pjOutCMDBuffer5 = ioremap(((u32)info->fix.smem_start) + ((u32)pDSPBufInfo->dwOutputCMDQBuf[i]), 8);
+                                                                                                
             // To save ASIC CMD buffer ID
             par->dwHWDLastBufID = (u32)i;
             //
@@ -1268,8 +1303,20 @@ void HWDDpcRoutine(struct fb_info *info, void *ASICDpc)
             pDSPBufInfo->bOutNeedFire[i] = false;                 
 
             // The validated command number in offset 4 for ASIC deocder CR   
-            dwCMDCount = (*(volatile u32*)(pjOutCMDBuffer+4));
-            iounmap(pjOutCMDBuffer);
+            if ((i == 0) && (par->pjOutCMDBuffer0 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer0+4));
+            else if ((i == 1) && (par->pjOutCMDBuffer1 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer1+4));
+            else if ((i == 2) && (par->pjOutCMDBuffer2 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer2+4));
+            else if ((i == 3) && (par->pjOutCMDBuffer3 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer3+4));
+            else if ((i == 4) && (par->pjOutCMDBuffer4 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer4+4));
+            else if ((i == 5) && (par->pjOutCMDBuffer5 != NULL))
+                dwCMDCount = (*(volatile u32*)(par->pjOutCMDBuffer5+4));
+
+            //iounmap(pjOutCMDBuffer);
 
             // Check BIT31 to decide if last CMD block for slice                
             bLastASICCMD = (dwCMDCount & BIT31)?0:1;
@@ -1544,29 +1591,33 @@ int rdcfb_open(struct fb_info *info, int user)
     mmiovirt = (u32*)par->mmio_virt;
 
     mutex_lock(&(par->open_lock));
-    
-    if (irqon && !rdcfb_wq && irq)
+
+    if (irq)
     {
-        rdcfb_wq = create_workqueue(RDCFB_WORK_QUEUE);
-        
-        // Register IRQ
-        request_irq(irq, 
-                    rdcfb_irq_handler, 
-                    IRQF_SHARED, 
-                    "Rdcfb Interrupt Handler", 
-                    (void *)(info));
-
-        // Enable interrupt
-        *(mmiovirt + (INT_ENABLE >> 2)) |= (INT_ENABLE_ALLMASK | 
-                                            INT_ENABLE_DSP1 | 
-                                            INT_ENABLE_DSP2 | 
-                                            INT_ENABLE_HW_DECODER |
-                                            INT_ENABLE_Disp1_VSync);
-
-        // Enable VSYNC interrupt.
-        bValue = GetIndexReg(par->usrio+COLOR_CRTC_INDEX, 0x11);
-        SetIndexReg(COLOR_CRTC_INDEX, 0x11, bValue | BIT4);
-    };
+        if (irqon && !rdcfb_wq)
+        {
+            rdcfb_wq = create_workqueue(RDCFB_WORK_QUEUE);
+            
+            // Register IRQ
+            request_irq(irq, 
+                        rdcfb_irq_handler, 
+                        IRQF_SHARED, 
+                        "Rdcfb Interrupt Handler", 
+                        (void *)(info));
+    
+            // Enable interrupt
+            *(mmiovirt + (INT_ENABLE >> 2)) |= (INT_ENABLE_ALLMASK | 
+                                                INT_ENABLE_DSP1 | 
+                                                INT_ENABLE_DSP2 | 
+                                                INT_ENABLE_HW_DECODER |
+                                                INT_ENABLE_Disp1_VSync);
+    
+            // Enable VSYNC interrupt.
+            bValue = GetIndexReg(par->usrio+COLOR_CRTC_INDEX, 0x11); 
+            bValue = bValue | BIT4;            
+            SetIndexReg(COLOR_CRTC_INDEX, 0x11, bValue);
+        };
+    }
     
     mutex_unlock(&(par->open_lock));
     ENTRYPRINT(KERN_INFO "rdcfb: rdcfb_open exit\n");
@@ -1580,7 +1631,7 @@ int rdcfb_release(struct fb_info *info, int user)
 {
     struct rdcfb_info *par;
     u32 *mmiovirt;
-    u8 bValue;
+    //u8 bValue;
     unsigned int irq;    
 
     ENTRYPRINT(KERN_INFO "rdcfb: rdcfb_release()\n");
@@ -1590,7 +1641,7 @@ int rdcfb_release(struct fb_info *info, int user)
     mmiovirt = (u32*)par->mmio_virt;
 
     mutex_lock(&(par->open_lock));
-    
+/*    
     if (irqon && rdcfb_wq)
     {
         // Disable VSYNC interrupt.
@@ -1611,7 +1662,7 @@ int rdcfb_release(struct fb_info *info, int user)
         // Free IRQ
         free_irq(irq, (void *)(info));
     };
-    
+*/    
     mutex_unlock(&(par->open_lock));
     return 0;
 }
@@ -1832,6 +1883,10 @@ int rdcfb_set_par(struct fb_info *info)
         DISPPRINT(KERN_INFO " rdcfb_set_par() return -EINVAL\n");
         return -EINVAL;
     }
+
+    /* record real timing size*/
+    par->dwscreenwidth  = CBiosExtension.wScrTimingWidth;
+    par->dwscreenheight = CBiosExtension.wScrTimingHeight; 
 
     info->fix.visual = (info->var.bits_per_pixel == 8) ? FB_VISUAL_PSEUDOCOLOR : FB_VISUAL_DIRECTCOLOR;
 

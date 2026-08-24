@@ -1256,7 +1256,7 @@ void LockTiming(UCHAR DisplayPath)
 ;           wModeNum = mode no.
 ;
 ;---------------------------------------------------------------------------*/
-void LoadTiming(UCHAR bDisplayPath, USHORT wModeNum)
+void LoadTiming(CBIOS_Extension *pCBIOSExtension, UCHAR bDisplayPath, USHORT wModeNum)
 {
     UCHAR bDeviceIndex = Get_DEV_ID(bDisplayPath);
     UnLockTiming(bDisplayPath); 
@@ -1265,14 +1265,14 @@ void LoadTiming(UCHAR bDisplayPath, USHORT wModeNum)
     {
        case CRT_ID:
        case DVI_ID:
-            LoadVESATiming(bDisplayPath, wModeNum);
+            LoadVESATiming(pCBIOSExtension, bDisplayPath, wModeNum);
             break;
        case LCD_ID:
-            LoadLCDTiming(bDisplayPath, wModeNum);            
+            LoadLCDTiming(pCBIOSExtension, bDisplayPath, wModeNum);            
             LockTiming(bDisplayPath);
             break;
        case HDMI_ID:
-            LoadHDMITiming(bDisplayPath, wModeNum);            
+            LoadHDMITiming(pCBIOSExtension, bDisplayPath, wModeNum);            
             LockTiming(bDisplayPath);
             break;
        default:
@@ -1291,7 +1291,7 @@ void LoadTiming(UCHAR bDisplayPath, USHORT wModeNum)
 ;           wModeNum = mode no.
 ;
 ;---------------------------------------------------------------------------*/
-void LoadVESATiming(UCHAR bDisplayPath, USHORT wModeNum)
+void LoadVESATiming(CBIOS_Extension *pCBIOSExtension, UCHAR bDisplayPath, USHORT wModeNum)
 {
     UCHAR bR_Rate_value = 0x0;
     MODE_INFO *pModeInfo = NULL;
@@ -1308,6 +1308,10 @@ void LoadVESATiming(UCHAR bDisplayPath, USHORT wModeNum)
         CPRINTK(KERN_INFO "Mode not found!!\n");
         /*ASSERT(ci_true); */
     }
+    
+    // Record real timing size
+    pCBIOSExtension->wScrTimingWidth  = pModeInfo->H_Size;    
+    pCBIOSExtension->wScrTimingHeight = pModeInfo->V_Size;
 }
 
 
@@ -1479,13 +1483,11 @@ void SetDisplay2UpScalingFactor(MODE_INFO *pModeInfo, MODE_INFO *pPanelInfo)
 ;           ModeNum = mode no.
 ;
 ;---------------------------------------------------------------------------*/
-void LoadHDMITiming(UCHAR DisplayPath, USHORT ModeNum)
+void LoadHDMITiming(CBIOS_Extension *pCBIOSExtension, UCHAR DisplayPath, USHORT ModeNum)
 {
     UCHAR bR_Rate_value = 0x0, bType= 0;
     MODE_INFO *pModeInfo = NULL, *pMode = NULL;
     RRATE_TABLE *pRRateTable = NULL;
-
-    CPRINTK(KERN_INFO "==Enter Load HDMI Timing ()==\n");
         
     if(DisplayPath == DISP1)
     {
@@ -1499,10 +1501,9 @@ void LoadHDMITiming(UCHAR DisplayPath, USHORT ModeNum)
     }
     
     bType = Get_HDMI_TYPE();
-    CPRINTK(KERN_INFO "HDMI Type = %u \n",bType);
     
     if(GetModePointerFromHDMITable(HDMITable[bType].Mode_ID_32bpp,bR_Rate_value,&pModeInfo,&pRRateTable)) //Refind HDMI native mode again
-    {
+    {    
         if(bHDMIUnscan(bType))
         {
             SetTimingCentering(DisplayPath,pModeInfo,pRRateTable);
@@ -1512,7 +1513,7 @@ void LoadHDMITiming(UCHAR DisplayPath, USHORT ModeNum)
             SetTimingRegs(DisplayPath,pModeInfo,pRRateTable);
 
         if(Get_MODE_INFO_From_VESA_Table(ModeNum, &pMode))
-        {
+        {        
             if(DisplayPath == DISP1)
                 SetDisplay1UpScalingFactor(pMode, pModeInfo);
             else
@@ -1523,6 +1524,10 @@ void LoadHDMITiming(UCHAR DisplayPath, USHORT ModeNum)
     }
     else        
         CPRINTK(KERN_INFO "HDMI: Get native mode error \n");
+
+    // Record real timing size
+    pCBIOSExtension->wScrTimingWidth  = pModeInfo->H_Size;    
+    pCBIOSExtension->wScrTimingHeight = pModeInfo->V_Size;
 
     return;
 }
@@ -1536,7 +1541,7 @@ void LoadHDMITiming(UCHAR DisplayPath, USHORT ModeNum)
 ;           wModeNum = mode no.
 ;
 ;---------------------------------------------------------------------------*/
-void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum)
+void LoadLCDTiming(CBIOS_Extension *pCBIOSExtension, UCHAR bDisplayPath, USHORT wModeNum)
 {
     MODE_INFO ModeInfo;
     MODE_INFO *pMode = NULL;
@@ -1558,6 +1563,10 @@ void LoadLCDTiming(UCHAR bDisplayPath, USHORT wModeNum)
         else
             SetDisplay2UpScalingFactor(pMode, &ModeInfo);        
     }
+
+    // Record real timing size
+    pCBIOSExtension->wScrTimingWidth  = ModeInfo.H_Size;    
+    pCBIOSExtension->wScrTimingHeight = ModeInfo.V_Size;
     
     CPRINTK(KERN_INFO "==Exit Load LCD Timing()==\n");
     
@@ -1800,8 +1809,6 @@ CI_STATUS Get_MODE_INFO_From_VESA_Table(USHORT wModeNum, MODE_INFO **ppModeInfo)
 {
     MODE_INFO *pModeTemp = VESATable;
     CI_STATUS bCheck = ci_false;
-
-    CPRINTK(KERN_INFO "Get Mode Info from VESA Mode No. = 0x%x\n", wModeNum);
 
     do
     {
@@ -3667,7 +3674,7 @@ CI_STATUS VBE_SetMode(CBIOS_Extension *pCBIOSExtension)
     LoadDisplay1VESAModeInitRegs();
 
     /* load timing on display1 */
-    LoadTiming(DISP1, wModeNum);
+    LoadTiming(pCBIOSExtension, DISP1, wModeNum);
 
     /* set pitch */
     GetModePitch(wModeNum, &wPitch);
@@ -4470,7 +4477,7 @@ CI_STATUS OEM_SetVESAModeForDisplay2 (CBIOS_Extension *pCBIOSExtension)
     /* load Display2 VESA Mode init registers??*/
     
     /* load timing on display2 */
-    LoadTiming(DISP2, wModeNum);
+    LoadTiming(pCBIOSExtension, DISP2, wModeNum);
 
     /* set pitch */
     GetModePitch(wModeNum, &wPitch);

@@ -12,72 +12,7 @@ typedef struct  {
         bool       bDouble;
 } MEM_INFO, *PMEM_INFO;
 
-// VIDEO Register definition VPOST
-#define MMIOBASE_VIDEO                  0x600
-#define VP_VIDEO_SIZE                   0x620
-#define VP_RO_REG                       0x624
-#define VP_PARAMETERS_QUALITY           0x628
-#define VP_COLOR_ENHANCE_CTL1           0x630
-#define VP_COLOR_ENHANCE_CTL2           0x634
-#define VP_COLOR_ENHANCE_CTL3           0x638
-#define VP_COLOR_ENHANCE_CTL4           0x63C
-#define VP_H_SCALE                      0x640
-#define VP_V_SCALE                      0x644
-#define VP_CSC_CTL                      0x648
-#define VP_PULL_DOWN                    0x64C
-#define VP_SUB_PIC_STRIDE_CONTROL       0x650
-#define VP_SUB_PIC_START                0x654
-#define VP_SUB_PIC_4X16_RAM_TABLE       0x658
-#define VP_STREAM_CTL                   0x660
-#define VP_SW_SRC_BUF_LUMA_START        0x664
-#define VP_SW_SRC_BUF_CHROMA_START      0x668
-#define VP_SRC_BUF_STRIDE               0x66C
-#define VP_DEST_FB0                     0x670
-#define VP_DEST_FB1                     0x674
-#define VP_DEST_FB2                     0x678
-#define VP_DEST_STRIDE                  0x67C
-#define VP_YV12_Y_Base                  0x664
-#define VP_YV12_U_Base                  0x668
-#define VP_YV12_V_Base                  0x680
-#define VP_ROTATION_CTL                 0x684
-
-// video post states
-#define VPS_STREAM_YUY2                 0
-#define VPS_STREAM_NV12                 0x10000000
-#define VPS_STREAM_YV12                 0x20000000
-#define VPS_TRIPLE_BUFFER               BIT26
-#define VPS_DOUBLE_BUFFER               0
-#define VPS_SINGLE_BUFFER               BIT6
-#define VPS_SRC_CAPTURE                 0x02000000
-#define VPS_SRC_SW                      0
-#define VPS_WAVE_MODE                   0
-#define VPS_BOB_MODE                    BIT23
-#define VPS_SRC_CHROMINANCE_FRAME       0
-#define VPS_SRC_CHROMINANCE_FIELD       BIT20
-#define VPS_INVERSE_INPUT_FIELD         BIT19
-#define VPS_FRAME_TO_FIELD              BIT18
-#define VPS_FIELD_TO_FRAME              BIT17
-#define VPS_SUB_PIC_FLIP                BIT15
-#define VPS_INT_ENABLE                  BIT7
-#define VPS_SRC_INPUT_TOP               0
-#define VPS_SRC_INPUT_BOTTOM            BIT5
-#define VPS_SRC_SW_FLIP                 BIT4
-#define VPS_ENABLE                      BIT27
-#define VPS_END_FRAME_STATUS            BIT0
-#define VPS_SCALE_ENABLE                BIT31
-#define VPS_SCALE_DOWN                  BIT30
-#define VPS_ENABLE_PULL_DOWN            BIT15
-#define VPS_FLIP_CTL_10                 BIT17   // FIFO Depth of VPOST Flip Control Engine
-#define VPS_SRC_UV_FIELD_IN_PLANAR      BIT20
-#define VPS_SUB_PIC_ENABLE              BIT16
-#define VPS_CSC_ENABLE                  BIT30
-#define VPS_RGB16_OUTPUT                0
-#define VPS_RGB32_OUTPUT                BIT31
-#define VPS_ROTATION_ENABLE             BIT31
-#define VPS_IDEL_RO_REG                 BIT0
-#define VPS_COLOR_HNHANCE               BIT28
-
-void NV12ToYUY2(struct fb_info *, u8 *, u8 *, int, int, u16, u16);
+//void NV12ToYUY2(struct fb_info *, u8 *, u8 *, int, int, u16, u16);
 void ShowOnScreen(struct fb_info *, u8 *, u8 *, u8 *, int, int, u16, u16);
 void InitX86DspCmdq(u32);
 int DspCmdq(struct fb_info *, u32, u32, u32 *);
@@ -198,43 +133,6 @@ int CRCmdq(struct fb_info *, u32, u32 *);
 
 #define MAX_PATReg_Size             256
 
-/* Eng Reg. Definition */  
-/* MMIO Reg */
-/*#define MMIOREG_SRC_BASE        (pdwMMIOVirt + (0x8000 >> 2))                
-#define MMIOREG_SRC_PITCH       (pdwMMIOVirt + (0x8004 >> 2))
-#define MMIOREG_DST_BASE        (pdwMMIOVirt + (0x8008 >> 2))
-#define MMIOREG_DST_PITCH       (pdwMMIOVirt + (0x800C >> 2))
-#define MMIOREG_DST_XY          (pdwMMIOVirt + (0x8010 >> 2))
-#define MMIOREG_SRC_XY          (pdwMMIOVirt + (0x8014 >> 2))
-#define MMIOREG_RECT_XY         (pdwMMIOVirt + (0x8018 >> 2))
-#define MMIOREG_FG              (pdwMMIOVirt + (0x801C >> 2))
-#define MMIOREG_BG              (pdwMMIOVirt + (0x8020 >> 2))
-#define MMIOREG_FG_SRC          (pdwMMIOVirt + (0x8024 >> 2))
-#define MMIOREG_BG_SRC          (pdwMMIOVirt + (0x8028 >> 2))
-#define MMIOREG_MONO1           (pdwMMIOVirt + (0x802C >> 2))
-#define MMIOREG_MONO2           (pdwMMIOVirt + (0x8030 >> 2))
-#define MMIOREG_CLIP1           (pdwMMIOVirt + (0x8034 >> 2))
-#define MMIOREG_CLIP2           (pdwMMIOVirt + (0x8038 >> 2))
-#define MMIOREG_CMD             (pdwMMIOVirt + (0x803C >> 2))
-#define MMIOREG_1ST_FLIP        (pdwMMIOVirt + (0x8040 >> 2))
-#define MMIOREG_1ST_ADV_FLIP    (pdwMMIOVirt + (0x8048 >> 2))
-#define MMIOREG_CMDQ_SET        (pdwMMIOVirt + (0x8044 >> 2))
-#define MMIOREG_PAT             (pdwMMIOVirt + (0x8100 >> 2))   
-
-#define MMIOREG_LINE_XY         (pdwMMIOVirt + (0x8010 >> 2)) 
-#define MMIOREG_LINE_Err        (pdwMMIOVirt + (0x8014 >> 2)) 
-#define MMIOREG_LINE_WIDTH      (pdwMMIOVirt + (0x8018 >> 2)) 
-#define MMIOREG_LINE_K1         (pdwMMIOVirt + (0x8024 >> 2)) 
-#define MMIOREG_LINE_K2         (pdwMMIOVirt + (0x8028 >> 2)) 
-#define MMIOREG_LINE_STYLE1     (pdwMMIOVirt + (0x802C >> 2)) 
-#define MMIOREG_LINE_STYLE2     (pdwMMIOVirt + (0x8030 >> 2)) 
-#define MMIOREG_LINE_XY2        (pdwMMIOVirt + (0x8014 >> 2))
-#define MMIOREG_LINE_NUMBER     (pdwMMIOVirt + (0x8018 >> 2)) 
-#define MMIOREG_2D_FENCE        (pdwMMIOVirt + (0x8058 >> 2))
-#define MMIOREG_STRETCH_CTRL1   (pdwMMIOVirt + (0x8064 >> 2))
-#define MMIOREG_STRETCH_CTRL2   (pdwMMIOVirt + (0x8068 >> 2))
-#define MMIOREG_STRETCH_CTRL3   (pdwMMIOVirt + (0x806C >> 2))
-#define MMIOREG_FUNCTION_ENABLE (pdwMMIOVirt + (0x8088 >> 2))*/
 /* CMDQ Reg */
 #define CMDQREG_SRC_BASE    (0x00 << 24)                       
 #define CMDQREG_SRC_PITCH   (0x01 << 24)
