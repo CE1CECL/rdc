@@ -1242,13 +1242,13 @@ static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info
 }
 
 
-static int __devinit rdc_identification(int chip)
+static int rdc_identification(int chip)
 {
     ENTRYPRINT(KERN_INFO "rdcfb: rdc_identification()\n");
     return CHIP_UNKNOWN;
 }
 
-static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
+static int rdcfb_set_fbinfo(struct fb_info *info)
 {
     struct rdcfb_info   *par = (struct rdcfb_info *) info->par;
     
@@ -1256,7 +1256,7 @@ static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
     
     ENTRYPRINT("  rdcfb_set_fbinfo()\n");
 
-    info->flags = FBINFO_DEFAULT
+    info->flags = 0
         | FBINFO_HWACCEL_IMAGEBLIT
         | FBINFO_HWACCEL_FILLRECT
         | FBINFO_HWACCEL_COPYAREA
@@ -1315,7 +1315,7 @@ void NO2D_FUNC_INIT(struct rdcfb_info *par)
 
 
 
-static __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
+static int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
 {
 
     struct fb_info      *info;
@@ -1326,7 +1326,7 @@ static __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
 	struct file         *f;
     int                 i;
     u16                 cmd;
-	mm_segment_t        fs;
+	//mm_segment_t        fs;
 
 
     ENTRYPRINT(KERN_INFO "rdcfb: rdc_pci_probe()\n");
@@ -1432,6 +1432,8 @@ static __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
 
   
      
+#if 0
+
    if (!par->bios_virt)
     {
         
@@ -1462,6 +1464,8 @@ static __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_
         filp_close (f,NULL);
     }
   
+#endif
+
     DETAILPRINT(KERN_INFO "par->bios_virt = %x",par->bios_virt);
     DETAILPRINT(KERN_INFO "par->bios_virt = %x",*(par->bios_virt));
     
@@ -1594,7 +1598,7 @@ err_alloc_pixmap:
 
 
 
-static void __devexit rdc_pci_remove(struct pci_dev *dev)
+static void rdc_pci_remove(struct pci_dev *dev)
 {
     ENTRYPRINT(KERN_INFO "rdcfb: rdc_pci_remove()\n");
 }
@@ -1623,7 +1627,7 @@ MODULE_DEVICE_TABLE(pci, rdc_devices);
 
 
 #ifndef MODULE
-static int  __init rdcfb_setup(char *options)
+static int  rdcfb_setup(char *options)
 {
     char *opt;
 
@@ -1652,7 +1656,7 @@ static int  __init rdcfb_setup(char *options)
 
 
 
-static void __exit rdcfb_cleanup(void)
+static void rdcfb_cleanup(void)
 {
     ENTRYPRINT(KERN_INFO "rdcfb: rdcfb_cleanup()\n");
     pci_unregister_driver(&rdcfb_pci_driver);
@@ -1660,7 +1664,7 @@ static void __exit rdcfb_cleanup(void)
 
 
 
-static int __init rdcfb_init(void)
+static int rdcfb_init(void)
 {
 #ifndef MODULE
     char *option = NULL;
