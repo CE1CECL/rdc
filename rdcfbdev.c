@@ -1169,13 +1169,13 @@ static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info
 }
 
 
-static int __devinit rdc_identification(int chip)
+static int rdc_identification(int chip)
 {
     PRINTK(KERN_INFO "rdcfb: rdc_identification()\n");
     return CHIP_UNKNOWN;
 }
 
-static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
+static int rdcfb_set_fbinfo(struct fb_info *info)
 {
     struct rdcfb_info   *par = (struct rdcfb_info *) info->par;
     int                 i;
@@ -1183,7 +1183,7 @@ static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
     struct fb_modelist  *modelist;
     PRINTK("  rdcfb_set_fbinfo()\n");
 
-    info->flags = FBINFO_DEFAULT
+    info->flags = 0
         | FBINFO_HWACCEL_IMAGEBLIT
         | FBINFO_HWACCEL_FILLRECT
         | FBINFO_HWACCEL_COPYAREA
@@ -1238,7 +1238,7 @@ static int __devinit rdcfb_set_fbinfo(struct fb_info *info)
 }
 
 
-static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
+static int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
 {
     struct fb_info      *info;
     struct rdcfb_info   *par;
@@ -1466,7 +1466,7 @@ err_alloc_pixmap:
 
 
 
-static void __devexit rdc_pci_remove(struct pci_dev *dev)
+static void  rdc_pci_remove(struct pci_dev *dev)
 {
     PRINTK(KERN_INFO "rdcfb: rdc_pci_remove()\n");
 }
@@ -1495,7 +1495,7 @@ MODULE_DEVICE_TABLE(pci, rdc_devices);
 
 
 #ifndef MODULE
-static int  __init rdcfb_setup(char *options)
+static int  rdcfb_setup(char *options)
 {
     char *opt;
 
@@ -1524,7 +1524,7 @@ static int  __init rdcfb_setup(char *options)
 
 
 
-static void __exit rdcfb_cleanup(void)
+static void rdcfb_cleanup(void)
 {
     PRINTK(KERN_INFO "rdcfb: rdcfb_cleanup()\n");
     pci_unregister_driver(&rdcfb_pci_driver);
@@ -1532,7 +1532,7 @@ static void __exit rdcfb_cleanup(void)
 
 
 
-static int __init rdcfb_init(void)
+static int rdcfb_init(void)
 {
 #ifndef MODULE
     char *option = NULL;

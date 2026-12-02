@@ -266,14 +266,14 @@ static int rdcfb_set_par(struct fb_info *info);
 static int rdcfb_setcolreg(u_int regno, u_int red, u_int green, u_int blue, u_int transp, struct fb_info *info);
 static int rdcfb_blank(int blank_mode, struct fb_info *info);
 static int rdcfb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info);
-static int __devinit rdc_identification(int chip);
-static int __devinit rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id);
-static void __devexit rdc_pci_remove(struct pci_dev *dev);
+static int rdc_identification(int chip);
+static int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id);
+static void  rdc_pci_remove(struct pci_dev *dev);
 static int rdc_pci_suspend(struct pci_dev* dev, pm_message_t state);
 static int rdc_pci_resume(struct pci_dev* dev);
-static int  __init rdcfb_setup(char *options);
-static void __exit rdcfb_cleanup(void);
-static int __init rdcfb_init(void);
+static int  rdcfb_setup(char *options);
+static void rdcfb_cleanup(void);
+static int rdcfb_init(void);
 
 #define GetIndexReg(base,index,val)     \
     do {                                \
@@ -408,16 +408,16 @@ long    rdcrefresh_index[]=
     65000
 };
 
-static char *mode_option __devinitdata = "640x480-8@60";
+static char *mode_option = "640x480-8@60";
 #ifdef CONFIG_MTRR
-static int mtrr __devinitdata = 1;
+static int mtrr = 1;
 #endif
 
-static bool mmio2d __devinitdata = false;
+static bool mmio2d = false;
 
 
 
-static struct pci_device_id rdc_devices[] __devinitdata = {
+static struct pci_device_id rdc_devices[] = {
     {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2010), .driver_data = CHIP_M2010},
     {PCI_DEVICE(PCI_VENDOR_ID_RDC, 0x2012), .driver_data = CHIP_M2012},
     {0, 0, 0, 0, 0, 0, 0}
@@ -443,12 +443,12 @@ static struct pci_driver rdcfb_pci_driver = {
     .name        = "rdcfb",
     .id_table    = rdc_devices,
     .probe        = rdc_pci_probe,
-    .remove        = __devexit_p(rdc_pci_remove),
+    .remove        = (rdc_pci_remove),
     .suspend    = rdc_pci_suspend,
     .resume        = rdc_pci_resume,
 };
 
-static struct fb_var_screeninfo __devinitdata rdcfb_default_var = {
+static struct fb_var_screeninfo rdcfb_default_var = {
 	.xres		= 640,
 	.yres		= 480,
 	.xres_virtual	= 640,
