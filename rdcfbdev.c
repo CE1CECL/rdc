@@ -2126,7 +2126,7 @@ int __devinit rdcfb_set_fbinfo(struct fb_info *info)
 
     ENTRYPRINT(KERN_INFO "  rdcfb_set_fbinfo()\n");
 
-    info->flags = FBINFO_DEFAULT
+    info->flags = 0
         | FBINFO_HWACCEL_IMAGEBLIT
         | FBINFO_HWACCEL_FILLRECT
         | FBINFO_HWACCEL_COPYAREA
@@ -2326,7 +2326,7 @@ __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
     struct rdcfb_info   *par;
 	struct file         *f;
     u16                 cmd;
-	mm_segment_t        fs;   
+	//mm_segment_t        fs;   
     int                 rc = 0;
     int                 DSPon = 0;
     CBIOS_Extension     CBiosExtension;
@@ -2496,6 +2496,8 @@ __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
 	    }
     }
 
+#if 0
+
    // read ROM file
    if (!par->bios_virt)
    {
@@ -2528,6 +2530,8 @@ __devinit int rdc_pci_probe(struct pci_dev *dev, const struct pci_device_id *id)
         filp_close (f,NULL);
     }
   
+#endif
+
     DISPPRINT(KERN_INFO "rdcfb par->bios_virt = %x",par->bios_virt);
     DISPPRINT(KERN_INFO "rdcfb par->bios_virt = %x",*(par->bios_virt));
     /* get relocate-IO address */

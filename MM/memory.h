@@ -1,7 +1,7 @@
 #ifndef __MEMORY_UTILS_H
 #define __MEMORY_UTILS_H
 
-#include <stddef.h>
+//#include <stddef.h>
 #include <linux/types.h>
 
 #define BIT32       0x100000000

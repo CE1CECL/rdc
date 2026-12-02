@@ -16,12 +16,12 @@
 #include <asm/uaccess.h>
 #include <linux/delay.h>
 
-mm_segment_t oldfs;
+//mm_segment_t oldfs;
 
 void initKernelEnv(void) 
 { 
-    oldfs = get_fs(); 
-    set_fs(KERNEL_DS); 
+    //oldfs = get_fs(); 
+    //set_fs(KERNEL_DS); 
 };
 
 //
@@ -245,11 +245,11 @@ int X86DspInit(struct fb_info *info, int core)
 
     if (fpBootCode->f_op) 
     {
-        vfs_read(fpBootCode, pDSPSWCode, pDspInfo->dwSWCodecSize, &fpBootCode->f_pos);
+        kernel_read(fpBootCode, pDSPSWCode, pDspInfo->dwSWCodecSize, &fpBootCode->f_pos);//vfs_read(fpBootCode, pDSPSWCode, pDspInfo->dwSWCodecSize, &fpBootCode->f_pos);
     }
 
     filp_close(fpBootCode, NULL);
-    set_fs(oldfs);
+    //set_fs(oldfs);
 
     // Set DSP Remap Register
     pDspCommon->dwDSPReg_RemapCtrl = ((pDspInfo->dwSWCodecBase >> 20) << 4) | X86DSP_REMAP_2MB;
